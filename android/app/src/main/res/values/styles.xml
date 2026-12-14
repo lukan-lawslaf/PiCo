@@ -1,0 +1,10 @@
+<resources>
+    <color name="sky">#1B1E4A</color>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0A0B1C</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:colorAccent">#FFDB68</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>

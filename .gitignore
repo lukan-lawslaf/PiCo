@@ -1,0 +1,15 @@
+.venv/
+.cache/
+.models/
+__pycache__/
+.env
+.env.*
+*.keystore
+*.jks
+*.pem
+*.key
+*.apk
+*.wav
+*.gguf
+*.cact
+desktop.ini

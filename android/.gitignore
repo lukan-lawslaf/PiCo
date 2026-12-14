@@ -1,0 +1,9 @@
+/build/
+/app/build/
+.gradle/
+local.properties
+/app/src/main/assets/needle3.cact
+/app/src/main/jniLibs/arm64-v8a/*.so
+*.keystore
+*.jks
+.idea/
