@@ -15,147 +15,147 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
-import java.util.Arrays;
 import java.util.Date;
-import java.util.HashSet;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
-import java.util.Locale;
-import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import android.app.AlertDialog;
 
-/** Handles explicit local questions and Android actions before model inference. */
+/** Android integrations called only after routing and validation. */
 public final class DeviceActions {
-    private static final String PLEASE = "(?:please,?\\s+)?";
-    private static final String POLITE_REQUEST = PLEASE + "(?:(?:can|could|would|will)\\s+you\\s+"
-            + PLEASE + ")?";
-    private static final Pattern ALARM = english(POLITE_REQUEST
-            + "set\\s+(?:me\\s+)?(?:an?\\s+)?alarm(?:\\s+(?:for|at)\\s+(.+?))?"
-            + "(?:,?\\s+please)?[.!?]?");
-    private static final List<String> HOUR_WORDS = Arrays.asList(
-            "zero", "one", "two", "three", "four", "five", "six", "seven",
-            "eight", "nine", "ten", "eleven", "twelve");
-    private static final Pattern ALARM_TIME = english("([0-9]{1,2}|" + String.join("|", HOUR_WORDS)
-            + ")(?::([0-9]{2}))?(?:\\s*([ap])\\.?\\s*m\\.?)?");
-    private static final Pattern OPEN = english(POLITE_REQUEST + "open\\s+(.+)");
-    private static final Pattern OPEN_SUFFIX = english("(?:,?\\s+please[.!?]?|[.!?])$");
-    private static final Pattern TIME = english(PLEASE
-            + "(?:what time is it|what(?:['’]s| is) the time|tell me the time)(?:\\s+(?:right\\s+)?now)?[.!?]?");
-    private static final Pattern DATE = english(PLEASE
-            + "(?:what day(?: of the week)? is it(?: today)?|what(?:['’]s| is) (?:the date(?: today)?|today['’]s date)"
-            + "|tell me (?:the date|today['’]s date))[.!?]?");
-
     private DeviceActions() {}
 
-    /** Returns a reply for a device command, or null for other input. */
-    public static String handle(Activity activity, String command) {
-        if (command == null) {
-            return null;
-        }
-        String text = command.trim();
-        if (TIME.matcher(text).matches()) {
-            return "It's " + DateFormat.getTimeFormat(activity).format(new Date()) + ".";
-        }
-        if (DATE.matcher(text).matches()) {
-            return "Today is " + LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)) + ".";
-        }
-        Matcher alarm = ALARM.matcher(text);
-        if (alarm.matches()) {
-            LocalTime time = alarmTime(alarm.group(1));
-            return time == null ? "Include AM or PM, like “Set an alarm for 7 AM”." : openAlarm(activity, time);
-        }
-        Matcher open = OPEN.matcher(text);
-        return open.matches() ? openApp(activity, open.group(1)) : null;
+    static String time(Activity activity) {
+        return "It's " + DateFormat.getTimeFormat(activity).format(new Date()) + ".";
     }
 
-    private static Pattern english(String expression) {
-        return Pattern.compile(expression, Pattern.CASE_INSENSITIVE);
+    static String date() {
+        return "Today is " + LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)) + ".";
     }
 
-    private static LocalTime alarmTime(String text) {
-        if (text == null) {
-            return null;
-        }
-        if (text.equalsIgnoreCase("noon")) {
-            return LocalTime.NOON;
-        }
-        if (text.equalsIgnoreCase("midnight")) {
-            return LocalTime.MIDNIGHT;
-        }
-        Matcher match = ALARM_TIME.matcher(text);
-        if (!match.matches()) {
-            return null;
-        }
-        String hours = match.group(1);
-        boolean numeric = Character.isDigit(hours.charAt(0));
-        int hour = numeric ? Integer.parseInt(hours) : HOUR_WORDS.indexOf(hours.toLowerCase(Locale.ROOT));
-        String minutes = match.group(2);
-        int minute = minutes == null ? 0 : Integer.parseInt(minutes);
-        String meridiem = match.group(3);
-        if (hour > 23 || minute > 59) {
-            return null;
-        }
-        if (meridiem != null) {
-            if (hour == 0 || hour > 12) {
-                return null;
+    static String dismissAlarm(Activity activity, CancelRequest request) {
+        if (request.target != CancelRequest.Target.SHOW_ALARMS) {
+            Intent dismiss = new Intent(AlarmClock.ACTION_DISMISS_ALARM);
+            String target = "an alarm";
+            if (request.time != null) {
+                int hour = request.time.getHour();
+                dismiss.putExtra(AlarmClock.EXTRA_ALARM_SEARCH_MODE, AlarmClock.ALARM_SEARCH_MODE_TIME)
+                        .putExtra(AlarmClock.EXTRA_HOUR, hour)
+                        .putExtra(AlarmClock.EXTRA_MINUTES, request.time.getMinute())
+                        .putExtra(AlarmClock.EXTRA_IS_PM, hour >= 12);
+                target = "the " + displayTime(activity, request.time) + " alarm";
+            } else if (request.target == CancelRequest.Target.NEXT_ALARM) {
+                dismiss.putExtra(AlarmClock.EXTRA_ALARM_SEARCH_MODE, AlarmClock.ALARM_SEARCH_MODE_NEXT);
+                target = "the next alarm";
             }
-            hour = hour % 12 + (meridiem.equalsIgnoreCase("p") ? 12 : 0);
-        } else if (!numeric || minutes == null || (hour <= 12 && !hours.startsWith("0"))) {
-            // An unqualified 7:30 can mean either morning or evening.
-            return null;
+            // Clock owns the alarms. With no filters it can offer a choice.
+            // A successful launch doesn't tell us whether any alarm matched.
+            if (launch(activity, dismiss)) return "Asked Clock to dismiss " + target + ".";
         }
-        return LocalTime.of(hour, minute);
+        return showAlarms(activity);
     }
 
-    private static String openAlarm(Activity activity, LocalTime time) {
+    static String showAlarms(Activity activity) {
+        return launch(activity, new Intent(AlarmClock.ACTION_SHOW_ALARMS))
+                ? "Choose an alarm in Clock to turn it off or delete it."
+                : "Open Clock to manage your alarms.";
+    }
+
+    private static String displayTime(Activity activity, LocalTime time) {
+        String pattern = DateFormat.is24HourFormat(activity) ? "HH:mm" : "h:mm a";
+        return time.format(DateTimeFormatter.ofPattern(pattern));
+    }
+
+    static String openAlarm(Activity activity, LocalTime time) {
         Intent alarm = new Intent(AlarmClock.ACTION_SET_ALARM)
                 .putExtra(AlarmClock.EXTRA_HOUR, time.getHour())
                 .putExtra(AlarmClock.EXTRA_MINUTES, time.getMinute())
                 .putExtra(AlarmClock.EXTRA_SKIP_UI, false);
-        String pattern = DateFormat.is24HourFormat(activity) ? "HH:mm" : "h:mm a";
-        String displayed = time.format(DateTimeFormatter.ofPattern(pattern));
+        String displayed = displayTime(activity, time);
         return launch(activity, alarm) ? "Check the " + displayed + " alarm in Clock."
                 : "I couldn't open Clock to set that alarm.";
     }
 
-    @SuppressWarnings("deprecation") // The int flags overload also works on Android 8.
-    private static String openApp(Activity activity, String label) {
-        // Prefer the exact launcher label, including its punctuation.
-        String bare = OPEN_SUFFIX.matcher(label).replaceFirst("").trim();
-        boolean camera = bare.equalsIgnoreCase("Camera") || bare.equalsIgnoreCase("the camera");
-        if (camera && launch(activity, new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))) {
-            return "Opening Camera.";
+    static final class Match {
+        final ComponentName component;
+        final String label;
+        final int score;
+        Match(ComponentName component, String label, int score) {
+            this.component=component;
+            this.label=label;
+            this.score=score;
         }
+    }
 
-        PackageManager packages = activity.getPackageManager();
+    @SuppressWarnings("deprecation")
+    static List<Match> matches(PackageManager packages, AppRequest request) {
         Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-        Set<ComponentName> exact = new HashSet<>();
-        Set<ComponentName> withoutPunctuation = new HashSet<>();
+        Map<ComponentName, Match> found = new LinkedHashMap<>();
         for (ResolveInfo candidate : packages.queryIntentActivities(launcher, 0)) {
             ActivityInfo info = candidate.activityInfo;
-            if (info == null || !info.exported) {
-                continue;
+            if (info == null || !info.exported || !info.enabled) continue;
+            CharSequence title = candidate.loadLabel(packages);
+            if (title == null) continue;
+            String label = title.toString().trim();
+            int score = request.score(label, info.packageName);
+            if (score >= AppRequest.SUGGEST && info.applicationInfo != null) {
+                // Some launchers display the application's name instead of the activity's.
+                String alt = packages.getApplicationLabel(info.applicationInfo).toString();
+                int altScore = request.score(alt, info.packageName);
+                if (altScore < score) score = Math.max(altScore, AppRequest.SUGGEST);
             }
-            CharSequence name = candidate.loadLabel(packages);
-            if (name == null) {
-                continue;
+            if (score == AppRequest.NONE) continue;
+            ComponentName id = new ComponentName(info.packageName, info.name);
+            found.put(id, new Match(id, label, score));
+        }
+        List<Match> choices = new ArrayList<>(found.values());
+        choices.sort(Comparator.comparingInt((Match m) -> m.score).thenComparing(m -> m.label));
+        if (!choices.isEmpty() && choices.get(0).score < AppRequest.SUGGEST) {
+            int best = choices.get(0).score;
+            choices.removeIf(m -> m.score != best);
+        }
+        return choices;
+    }
+
+    static String openApp(MainActivity activity, AppRequest request) {
+        boolean camera = request.name.equalsIgnoreCase("Camera") || request.name.equalsIgnoreCase("the camera");
+        if (camera && !request.extraAction && launch(activity, new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))) {
+            return "Opening Camera.";
+        }
+        List<Match> choices = matches(activity.getPackageManager(), request);
+        if (choices.isEmpty()) {
+            return camera ? "I couldn't find a Camera app." : "I couldn't find an app named " + request.name + ".";
+        }
+        Match first = choices.get(0);
+        if (choices.size()==1 && first.score < AppRequest.SUGGEST && !request.extraAction) {
+            return openMatch(activity, first);
+        }
+        String[] labels = new String[choices.size()];
+        for (int i=0; i<labels.length; i++) {
+            Match item = choices.get(i);
+            boolean duplicate=false;
+            for (Match other : choices) {
+                if (other!=item && item.label.equalsIgnoreCase(other.label)) duplicate=true;
             }
-            String launcherLabel = name.toString();
-            if (label.equalsIgnoreCase(launcherLabel)) {
-                exact.add(new ComponentName(info.packageName, info.name));
-            } else if (bare.equalsIgnoreCase(launcherLabel) || (camera && "Camera".equalsIgnoreCase(launcherLabel))) {
-                withoutPunctuation.add(new ComponentName(info.packageName, info.name));
-            }
+            labels[i] = duplicate ? item.label + " (" + item.component.getPackageName() + ")" : item.label;
         }
-        Set<ComponentName> matches = exact.isEmpty() ? withoutPunctuation : exact;
-        if (matches.isEmpty()) {
-            return camera ? "I couldn't find a Camera app." : "I couldn't find an app named " + bare + ".";
-        }
-        if (matches.size() > 1) {
-            return "More than one app is named " + bare + ". Open the one you want from the home screen.";
-        }
-        return launch(activity, Intent.makeMainActivity(matches.iterator().next())) ? "Opening " + bare + "."
-                : "I couldn't open " + bare + ".";
+        String explanation = request.extraAction
+                ? "I can open the app. You’ll need to finish the next step yourself."
+                : "Which app did you mean?";
+        new AlertDialog.Builder(activity)
+                .setTitle(request.extraAction ? "Open app only?" : "Choose an app")
+                .setItems(labels, (dialog, position) ->
+                        activity.reply(openMatch(activity, choices.get(position))))
+                .setNegativeButton("Cancel", null)
+                .show();
+        return explanation;
+    }
+
+    private static String openMatch(Activity activity, Match match) {
+        return launch(activity, Intent.makeMainActivity(match.component))
+                ? "Opening " + match.label + "." : "I couldn't open " + match.label + ".";
     }
 
     private static boolean launch(Activity activity, Intent intent) {

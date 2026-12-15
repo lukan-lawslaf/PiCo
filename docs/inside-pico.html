@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inside Pico · Android 0.6</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1000px;padding:32px 5% 55px;color:#faf8ff;background:radial-gradient(ellipse at 60% 0,#272754,transparent 55%),#0c0d20;font:16px/1.5 system-ui,sans-serif}header,.top{display:flex;align-items:center;gap:15px}header{justify-content:space-between}small,b,em{font:bold 12px monospace;letter-spacing:1px;color:#7ce9c2}em{color:#ffd86c}h1{font-size:clamp(32px,6vw,52px);letter-spacing:-.05em;line-height:1.12;margin:25px 0 8px}p{color:#c7c7df;margin:6px 0 18px}nav{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0}button{cursor:pointer;border:1px solid #535477;background:#1b1c38;color:white;border-radius:30px;padding:10px 16px;font:inherit;font-weight:600}button[aria-pressed=true]{background:#ffdd78;border-color:#ffdd78;color:#151323}button:hover{border-color:white}button:focus-visible{outline:3px solid cyan}section{background:#12142bee;border:1px solid #34365a;border-radius:22px;padding:24px;text-align:center}h3{margin:6px 0;font-size:18px}.box{background:#202344;border-radius:14px;padding:16px;border:1px solid #44486a}.mid{width:68%;margin:auto}.row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.row .box{color:#a4a6c3;background:#171930;font-size:14px;padding:15px 8px}.row .lit{border-color:#ffda70;color:#fff;background:#302b37;box-shadow:0 0 22px #ffdb7412}.lit h3{color:#ffda70}.wire{display:block;width:100%;height:32px;overflow:visible}.wire path{stroke:#464a69;fill:none;stroke-width:1.8;vector-effect:non-scaling-stroke}.wire .on{stroke:#ffda70;stroke-width:3}#input{font-weight:bold;font-size:20px}.down{color:#ffda70;font-size:22px}#note{margin:20px auto 0;max-width:650px;text-align:left;color:#e1e0f1;border-left:3px solid #7ce9c2;padding-left:14px}h2{margin:32px 0 12px;letter-spacing:-.03em}article{border-top:1px solid #353857;display:grid;grid-template-columns:1fr 2.6fr;gap:12px;padding:18px 0;color:#cdcee3}strong{color:white}footer{font-size:13px;color:#b0b2cb}svg{flex-shrink:0}@media(max-width:630px){body{padding:20px 12px}section{padding:15px 9px}.mid{width:95%}.row{gap:4px}.row .box{padding:11px 3px;font-size:12px}.row h3{font-size:14px}.row small{font-size:10px}article{display:block}article strong{display:block;margin-bottom:4px}button{font-size:14px;padding:9px 12px}small,b{font-size:11px}}
+</style>
+<header><div class="top"><svg width="52" height="48" viewBox="0 0 52 48" aria-hidden="true"><circle cx="26" cy="24" r="17" fill="#161636" stroke="#b6ccff"/><path d="M22 21v5m8-5v5" stroke="#defaff" stroke-width="3" stroke-linecap="round"/><path d="M9 24C-11 45 51 32 50 15" fill="none" stroke="#ffda70" stroke-width="1.3"/><path fill="#ffd86c" d="M46 9l1.7 4.3L52 15l-4.3 1.7L46 21l-1.7-4.3L40 15l4.3-1.7Z"/></svg><em>PICO / ANDROID</em></div><small>● 0.6 · CMF PHONE 2 PRO</small></header>
+<h1>Inside Pico</h1><p>Command chuno. Yellow line dikhayegi ki kaunsa code chalta hai. Yeh offline demo hai, phone par kuch change nahi hoga.</p>
+<nav aria-label="Choose an example"></nav>
+<section aria-live="polite">
+<small>KEYBOARD / DICTATION / MIC → REVIEW → SEND</small>
+<div id="input"></div><div class="down">↓</div>
+<div class="box mid"><b>01 · NEEDLE 3 / 26 TOOLS</b><h3 id="rule"></h3><span id="parse"></span></div>
+<div id="upper"></div>
+<div class="row">
+<div class="box"><small>DIRECT</small><h3>Validate</h3>Original request aur arguments ka match</div>
+<div class="box"><small>REPAIR</small><h3>LFM → Needle</h3>One rewrite, one retry. Uncertain? Ask first.</div>
+<div class="box"><small>CHAT</small><h3>LFM2.5</h3>Answer a question or ask for missing details</div>
+</div>
+<div id="lower"></div>
+<div class="box mid"><b id="owner"></b><h3 id="result"></h3></div>
+<div class="down">↓</div><small>SCREEN + OPTIONAL ANDROID VOICE</small>
+<div id="note"></div></section>
+<h2>CMF · 26 example requests from 0.5</h2>
+<div class="row"><div class="box"><h3>11</h3>Direct matches</div><div class="box"><h3>3</h3>Verified on retry</div><div class="box"><h3>12</h3>Need confirmation</div></div>
+<p>The 0.5 test checked one example per tool without running the actions. The counts describe those 26 examples only.</p>
+<article><strong>SQLite</strong><div>Notes, reminders aur saved facts phone par store hote hain. Recall ke liye keyword bolo.</div></article>
+<article><strong>Mirage</strong><div>Photo ya saved screenshot select karo. Scene description aur text recognition offline chalte hain.</div></article>
+<article><strong>Controls</strong><div>Message aur call ke liye recipient review karo. Send aur Call manually complete karo.</div></article>
+<footer>Android 0.6 walkthrough based on the 0.5 routing test · No live model or device access.</footer>
+<script>
+const rows=[
+["Timer",0,"Set a timer for 10 seconds","set_timer · 0.96","Duration verified against original request","PICO TIMER","Start a 10-second timer","Android AlarmManager schedules a verified countdown."],
+["Hinglish",1,"10 second ka timer lagao","Empty list · 0.33","LFM rewrite → Needle set_timer · 0.97","PICO TIMER","10 seconds verified","Pico checks the original duration again after the retry."],
+["Alarm",1,"Set an alarm for 7 AM","set_alarm · 0.46","Retry score 0.77, grounding check incomplete","REVIEW","Confirm the time","Clock owns the alarm. Opening Clock does not prove that it was saved."],
+["App",1,"Open WhatsApp","open_app · 0.61","Retry with device tools · 0.82","ANDROID LAUNCHER","Look up WhatsApp","Only a clear match can launch directly."],
+["Chat",2,"What is the capital of Italy?","search_notes · 0.44","No matching note request. LFM answers.","LOCAL TEXT GENERATION","The capital of Italy is Rome.","The proposed search was rejected. No note was read."],
+["Screenshot",1,"Describe my screen","describe_image · 0.88","Wrong tool despite high score. Retry → describe_screen · 0.88","MIRAGE","Choose a screenshot","Only the selected screenshot is analyzed."],
+["Memory",1,"Recall name","Empty list · 0.05","Retry suggested recall with a score of 0.11.","REVIEW","Confirm the memory lookup","Review the request before Pico searches your saved facts."],
+["Battery",0,"Check battery level","get_battery · 0.93","Validated read-only request","ANDROID BATTERY MANAGER","Report charge level","Read the phone's current battery percentage and charging state."]];
+const el=id=>document.getElementById(id);
+function wire(active,flip){return '<svg class="wire" viewBox="0 0 600 32" preserveAspectRatio="none" aria-hidden="true"><g transform="'+(flip?'translate(0 32) scale(1 -1)':'translate(0 0)')+'">'+[0,1,2].sort((a,b)=>(a===active)-(b===active)).map(i=>'<path class="'+(active===i?'on':'')+'" d="M300 0 V15 H'+(100+i*200)+' V32"/>').join('')+'</g></svg>'}
+function choose(k){const [label,branch,...data]=rows[k];['input','rule','parse','owner','result','note'].forEach((id,i)=>el(id).textContent=data[i]);document.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));document.querySelectorAll('section .row .box').forEach((n,i)=>n.classList.toggle('lit',branch===i));el('upper').innerHTML=wire(branch,false);el('lower').innerHTML=wire(branch,true)}
+rows.forEach(([name],i)=>{const button=document.createElement('button');button.textContent=name;button.onclick=()=>choose(i);document.querySelector('nav').appendChild(button)});choose(0);
+</script></html>

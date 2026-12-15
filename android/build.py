@@ -1,8 +1,10 @@
 """Build a signed local test APK directly with Android SDK tools and JDK 17+."""
 from pathlib import Path
 import argparse
+import hashlib
 import os
 import shutil
+import struct
 import subprocess
 import tempfile
 import zipfile
@@ -23,6 +25,47 @@ def run(cmd, *args):
     subprocess.run([cmd, *args], check=True)
 
 
+def bundle_lfm(apk):
+    from setup_lfm import SOURCE
+    folder = root.parent / ".models/lfm2.5-350m-int4"
+    if not folder.is_dir() or not (SOURCE / "LICENSE").exists():
+        raise SystemExit("Run setup_lfm.py first.")
+    files = sorted(folder.iterdir(), key=lambda p: p.name)
+    digest = hashlib.sha256()
+    for path in files:
+        digest.update(path.name.encode() + hashlib.sha256(path.read_bytes()).digest())
+    if digest.hexdigest() != "80063cddf81c56d6fcc830c44418ed2c9976528fa32c85fb87bd39c924d741f1":
+        raise SystemExit("Unexpected Cactus LFM bundle. Check the pinned INT4 download.")
+    with zipfile.ZipFile(apk, "a") as z:
+        z.write(SOURCE / "LICENSE", "assets/cactus-engine-license.txt", zipfile.ZIP_DEFLATED)
+        for path in files:
+            name = "assets/lfm/" + path.name
+            if path.suffix != ".weights":
+                z.write(path, name, zipfile.ZIP_DEFLATED)
+                continue
+            # mmap requires page alignment, including on Android's 16 KiB devices.
+            info = zipfile.ZipInfo(name)
+            offset = z.fp.tell() + 30 + len(name.encode("ascii"))
+            pad = -offset % 16384
+            if pad < 6:
+                pad += 16384
+            # Android's alignment extra field tells apksigner to preserve this
+            # boundary even when earlier entries move during signing.
+            info.extra = struct.pack("<HHH", 0xD935, pad - 4, 16384) + bytes(pad - 6)
+            with path.open("rb") as source, z.open(info, "w") as target:
+                shutil.copyfileobj(source, target)
+
+
+def check_weights(apk):
+    with zipfile.ZipFile(apk) as z, apk.open("rb") as raw:
+        for info in z.infolist():
+            if info.filename.endswith(".weights"):
+                raw.seek(info.header_offset + 26)
+                name_len, extra_len = struct.unpack("<HH", raw.read(4))
+                if info.compress_type or (raw.tell() + name_len + extra_len) % 16384:
+                    raise SystemExit(f"Cannot mmap {info.filename} at {raw.tell()+name_len+extra_len} in {apk.name}, extra={extra_len}")
+
+
 def build(lite):
     out.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out) as folder:
@@ -33,8 +76,12 @@ def build(lite):
         base = stage / "base.apk"
         lib = src / "jniLibs/arm64-v8a/libpico_needle.so"
         model = src / "assets/needle3.cact"
-        if not lite and not (lib.exists() and model.exists()):
-            raise SystemExit("Stage the Needle assets first or use --lite for parser-only tests.")
+        mirage = src / "assets/mirage.cact"
+        if not lite and not (lib.exists() and model.exists() and mirage.exists()):
+            raise SystemExit("Run setup_needle.py first or use --lite for parser-only tests.")
+        lfm = lib.with_name("libpico_lfm.so")
+        if not lite and not lfm.exists():
+            raise SystemExit("Run setup_lfm.py first or use --lite for parser-only tests.")
         run(tools / "aapt2", "compile", "--dir", src / "res", "-o", stage / "res.zip")
         run(tools / "aapt2", "link", "-o", base, "--manifest", src / "AndroidManifest.xml",
             "-I", framework, "--java", stage, stage / "res.zip")
@@ -50,11 +97,16 @@ def build(lite):
             apk.write(dex / "classes.dex", "classes.dex", zipfile.ZIP_DEFLATED)
             if not lite:
                 apk.write(model, "assets/needle3.cact")
+                apk.write(mirage, "assets/mirage.cact")
+                apk.write(src / "assets/tools.json", "assets/tools.json")
                 apk.write(src / "assets/cactus-license.txt", "assets/cactus-license.txt")
-                for so in lib.parent.glob("*.so"):
+                for so in (lib, lfm):
                     apk.write(so, "lib/arm64-v8a/" + so.name, zipfile.ZIP_DEFLATED)
         aligned = stage / "aligned.apk"
         run(tools / "zipalign", "-P", "16", "4", base, aligned)
+        if not lite:
+            bundle_lfm(aligned)
+            check_weights(aligned)
         key = root / "debug.keystore"
         if not key.exists():
             run("keytool", "-genkeypair", "-keystore", key, "-storepass", "android",
@@ -63,9 +115,11 @@ def build(lite):
         signer = tools / "lib/apksigner.jar"
         apk = stage / "signed.apk"
         run("java", "-jar", signer, "sign", "--ks", key, "--ks-pass", "pass:android",
-            "--out", apk, aligned)
+            "--alignment-preserved", "true", "--out", apk, aligned)
         run("java", "-jar", signer, "verify", "--verbose", apk)
         run(tools / "zipalign", "-c", "-P", "16", "4", apk)
+        if not lite:
+            check_weights(apk)
         dest = out / ("Pico-lite.apk" if lite else "Pico.apk")
         shutil.copyfile(apk, dest)
         print(dest, dest.stat().st_size, "bytes")

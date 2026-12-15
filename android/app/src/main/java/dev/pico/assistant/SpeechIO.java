@@ -9,6 +9,8 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.speech.RecognitionListener;
+import android.speech.RecognitionSupport;
+import android.speech.RecognitionSupportCallback;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
@@ -16,7 +18,9 @@ import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -25,6 +29,7 @@ public final class SpeechIO implements AutoCloseable {
     public interface Listener {
         void onTranscript(String transcript);
         void onListening(boolean listening);
+        void onCheckingMic(boolean checking);
         void onVolume(float rms);
         void onSpeaking(boolean active);
         void onSpeechError(String message);
@@ -42,6 +47,9 @@ public final class SpeechIO implements AutoCloseable {
     private final Listener listener;
     private final Handler main = new Handler(Looper.getMainLooper());
     private SpeechRecognizer recognizer;
+    private Runnable checkTimeout;
+    private List<String> languages;
+    private int nextLanguage;
     private boolean listening;
     private boolean permissionPending;
     private TextToSpeech tts;
@@ -87,7 +95,7 @@ public final class SpeechIO implements AutoCloseable {
                     MICROPHONE_PERMISSION);
             return;
         }
-        startListening();
+        beginTurn();
     }
 
     public void onRequestPermissionsResult(int requestCode, int[] grantResults) {
@@ -102,26 +110,75 @@ public final class SpeechIO implements AutoCloseable {
         }
     }
 
-    private void startListening() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            return;
-        }
-        stopSpeaking();
-        Intent request = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+    private static Intent request(String tag) {
+        return new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.US.toLanguageTag())
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, tag)
                 .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                 .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+    }
+
+    private void beginTurn() {
+        stopSpeaking();
+        nextLanguage = 0;
+        languages = EnglishPacks.order(Locale.getDefault(), Collections.emptyList());
         try {
-            recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(activity);
-            recognizer.setRecognitionListener(new SessionListener(recognizer));
-            recognizer.startListening(request);
+            SpeechRecognizer session = SpeechRecognizer.createOnDeviceSpeechRecognizer(activity);
+            recognizer = session;
+            session.setRecognitionListener(new SessionListener(session));
+            if (Build.VERSION.SDK_INT >= 33) {
+                checkPacks(session);
+            } else {
+                listen(session);
+            }
         } catch (RuntimeException error) {
             stopListening();
             listener.onSpeechError(RECOGNITION_UNAVAILABLE);
-            return;
         }
-        setListening(true);
+    }
+
+    // Only query Android's on-device service. Gboard manages its own models.
+    private void checkPacks(SpeechRecognizer session) {
+        listener.onCheckingMic(true);
+        checkTimeout = () -> finishCheck(session, Collections.emptyList());
+        main.postDelayed(checkTimeout, 1400);
+        try {
+            session.checkRecognitionSupport(request(languages.get(0)), activity.getMainExecutor(),
+                    new RecognitionSupportCallback() {
+                @Override public void onSupportResult(RecognitionSupport result) {
+                    finishCheck(session, result.getInstalledOnDeviceLanguages());
+                }
+                @Override public void onError(int code) {
+                    finishCheck(session, Collections.emptyList());
+                }
+            });
+        } catch (RuntimeException unsupported) {
+            finishCheck(session, Collections.emptyList());
+        }
+    }
+
+    private void finishCheck(SpeechRecognizer session, List<String> installed) {
+        if (closed || session != recognizer || checkTimeout == null) return;
+        clearCheck();
+        languages = EnglishPacks.order(Locale.getDefault(), installed);
+        listen(session);
+    }
+
+    private void clearCheck() {
+        if (checkTimeout == null) return;
+        main.removeCallbacks(checkTimeout);
+        checkTimeout = null;
+        if (!closed) listener.onCheckingMic(false);
+    }
+
+    private void listen(SpeechRecognizer session) {
+        try {
+            session.startListening(request(languages.get(nextLanguage++)));
+            setListening(true);
+        } catch (RuntimeException error) {
+            stopListening();
+            listener.onSpeechError(RECOGNITION_UNAVAILABLE);
+        }
     }
 
     /** Cancel and discard the turn when the Activity leaves the foreground. */
@@ -133,6 +190,7 @@ public final class SpeechIO implements AutoCloseable {
     private void releaseRecognizer(boolean cancel) {
         SpeechRecognizer session = recognizer;
         recognizer = null;
+        clearCheck();
         if (session != null) {
             try {
                 if (cancel) {
@@ -165,7 +223,7 @@ public final class SpeechIO implements AutoCloseable {
         switch (error) {
             case SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED:
             case SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE:
-                return "Offline English recognition is unavailable. Use the keyboard.";
+                return "No usable offline English pack. Tap the mic on your keyboard.";
             case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:
                 return PERMISSION_REQUIRED;
             case SpeechRecognizer.ERROR_NO_MATCH:
@@ -200,7 +258,20 @@ public final class SpeechIO implements AutoCloseable {
 
         @Override public void onError(int error) {
             if (recognizer == session) {
+                boolean retry = listening && (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED
+                        || error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)
+                        && nextLanguage < languages.size();
                 releaseRecognizer(false);
+                if (!closed && retry) {
+                    try {
+                        recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(activity);
+                        recognizer.setRecognitionListener(new SessionListener(recognizer));
+                        listen(recognizer);
+                        return;
+                    } catch (RuntimeException unavailable) {
+                        stopListening();
+                    }
+                }
                 if (!closed) {
                     listener.onSpeechError(recognitionError(error));
                 }

@@ -100,7 +100,7 @@ public final class TimerParser {
         return duration == null ? 0 : durationSeconds(duration);
     }
 
-    private static int durationSeconds(String duration) {
+    static int durationSeconds(String duration) {
         // Three unit components with ordinary number words fit comfortably within this length.
         if (duration.length() > 256) {
             return 0;
@@ -179,7 +179,7 @@ public final class TimerParser {
                 ? tens + ones : null;
     }
 
-    private static String normalize(String text) {
+    static String normalize(String text) {
         String lower = Normalizer.normalize(text, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT)
                 .replace('’', '\'').replace('।', '.').replace('॥', '.');
         StringBuilder digits = new StringBuilder(lower.length());
@@ -242,6 +242,8 @@ public final class TimerParser {
         }
         alias(aliases, "panch", "पांच");
         alias(aliases, "timer", "टाइमर", "टायमर");
+        alias(aliases, "alarm", "अलार्म");
+        alias(aliases, "cancel", "कैंसल", "कैंसिल");
         alias(aliases, "seconds", "सेकंड", "सेकण्ड", "सेकेंड", "सेकन्ड", "सेकन्ड्स");
         alias(aliases, "minutes", "मिनट", "मिनिट");
         alias(aliases, "hours", "घंटा", "घंटे", "घण्टा", "घण्टे", "ghanta", "ghante");

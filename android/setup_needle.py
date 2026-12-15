@@ -1,4 +1,4 @@
-"""Build and stage the Android arm64 Needle runtime before assembling the APK."""
+"""Build and stage the Android arm64 Cactus runtime and models before assembling the APK."""
 
 import argparse
 import hashlib
@@ -27,6 +27,10 @@ MODEL_REVISION = "d6c7d6a2e9655505e0f8e23339356dd1705900eb"
 MODEL_FILE = "needle3.cact"
 MODEL_URL = f"https://huggingface.co/Cactus-Compute/needle3/resolve/{MODEL_REVISION}/{MODEL_FILE}"
 MODEL_HASH = "c9d915eca282ed42d1a09b143b592adb4cc6744ffe2d294adf5cfc5548170c38"
+MIRAGE_REVISION = "3d03cee88c0acbe4e71b94b567ab14e6e55f40c9"
+MIRAGE_FILE = "mirage.cact"
+MIRAGE_URL = f"https://huggingface.co/Cactus-Compute/mirage/resolve/{MIRAGE_REVISION}/{MIRAGE_FILE}"
+MIRAGE_HASH = "4249a0f7515272ff76b9414bec17d7e7daf84b15b66c7fb4f17fce1e66f9f237"
 LICENSE_FILE = "cactus-license.txt"
 LICENSE_URL = f"{ENGINE_URL.rsplit('/', 1)[0]}/LICENSE"
 LICENSE_HASH = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
@@ -123,11 +127,14 @@ def main():
         engine = build_engine(find_compiler(args.ndk))
         cached_model = PICO / ".cache" / "cactus" / "models" / "needle3" / MODEL_REVISION / MODEL_FILE
         weights = stage_asset(cached_model, MODEL_URL, MODEL_HASH)
+        cached_mirage = PICO / ".cache" / "cactus" / "models" / "mirage" / MIRAGE_REVISION / MIRAGE_FILE
+        vision_weights = stage_asset(cached_mirage, MIRAGE_URL, MIRAGE_HASH)
         stage_asset(ENGINE_CACHE / LICENSE_FILE, LICENSE_URL, LICENSE_HASH)
     except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"Needle setup failed: {error}\n")
     print(f"Needle library: {engine}")
     print(f"Needle weights: {weights}")
+    print(f"Mirage weights: {vision_weights}")
 
 
 if __name__ == "__main__":

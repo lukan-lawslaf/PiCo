@@ -1,0 +1,194 @@
+package dev.pico.assistant.check;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.provider.AlarmClock;
+import android.widget.EditText;
+import android.widget.TextView;
+import android.view.inputmethod.EditorInfo;
+import android.os.Bundle;
+import android.os.Debug;
+import android.os.SystemClock;
+import java.lang.reflect.Method;
+import java.lang.reflect.Field;
+import java.util.concurrent.atomic.AtomicReference;
+
+public class Probe extends Instrumentation {
+    private boolean cancellation, routes, reading;
+    @Override public void onCreate(Bundle args) {
+        reading = args != null && "reading".equals(args.getString("suite"));
+        routes = args != null && "routes".equals(args.getString("suite"));
+        cancellation = args != null && "cancel".equals(args.getString("suite"));
+        start();
+    }
+
+    private static Field field(Activity a, String name) throws Exception {
+        Field f = a.getClass().getDeclaredField(name);
+        f.setAccessible(true);
+        return f;
+    }
+
+    private void testComposer(Context c, Bundle result) throws Exception {
+        Activity a = startActivitySync(new Intent().setClassName(c, "dev.pico.assistant.MainActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        try {
+            EditText input = (EditText)field(a, "input").get(a);
+            TextView note = (TextView)field(a, "note").get(a);
+            Field sound = field(a, "sound");
+            Method transcript = a.getClass().getMethod("onTranscript", String.class);
+            AtomicReference<String> output = new AtomicReference<>("");
+            runOnMainSync(() -> {
+                try {
+                    sound.setBoolean(a, false); // only the test activity, never the saved setting
+                    transcript.invoke(a, "What is the capital of Italy?");
+                    input.onEditorAction(EditorInfo.IME_ACTION_SEND);
+                } catch (Exception e) {
+                    output.set(e.toString());
+                }
+            });
+            for (int i = 0; i < 150 && !output.get().contains("Rome"); i++) {
+                SystemClock.sleep(100);
+                runOnMainSync(() -> output.set(note.getText().toString()));
+            }
+            result.putString("composer", output.get());
+            if (!output.get().contains("Rome")) throw new AssertionError("Missing reply in UI");
+            Field shortcuts=field(a,"shortcuts"), log=field(a,"log");
+            runOnMainSync(() -> {
+                try {
+                    ((android.view.ViewGroup)shortcuts.get(a)).getChildAt(0).performClick();
+                    android.app.Dialog dialog=(android.app.Dialog)log.get(a);
+                    if (dialog==null || !dialog.isShowing()) throw new Exception("Tool sheet unavailable");
+                    dialog.dismiss();
+                    result.putString("tools","opened");
+                    transcript.invoke(a,"Check battery level");
+                    input.onEditorAction(EditorInfo.IME_ACTION_SEND);
+                } catch (Exception e) { output.set(e.toString()); }
+            });
+            TextView heading=(TextView)field(a,"heading").get(a);
+            for (int i=0;i<150 && !output.get().contains("Battery is at");i++) {
+                SystemClock.sleep(100);
+                runOnMainSync(() -> output.set(heading.getText()+" "+note.getText()));
+            }
+            if (!output.get().contains("Battery is at")) throw new AssertionError("Battery action failed: "+output.get());
+            result.putString("battery","confirmed in Pico UI");
+        } finally {
+            runOnMainSync(a::finish);
+        }
+    }
+
+    private void testCancel(Context c, Bundle result) throws Exception {
+        Activity a = startActivitySync(new Intent().setClassName(c, "dev.pico.assistant.MainActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        // Block the alarm intent before it can reach the user's Clock app.
+        ActivityMonitor monitor = addMonitor(new IntentFilter(AlarmClock.ACTION_DISMISS_ALARM), null, true);
+        try {
+            Class<?> toolClass=c.getClassLoader().loadClass("dev.pico.assistant.ToolCall");
+            Method evidence=toolClass.getDeclaredMethod("evidence",String.class);
+            Method execute=a.getClass().getDeclaredMethod("execute",String.class,toolClass);
+            evidence.setAccessible(true);
+            execute.setAccessible(true);
+            TextView note = (TextView)field(a, "note").get(a);
+            Field sound = field(a, "sound");
+            Field deadline = field(a, "deadline");
+            Method start = a.getClass().getDeclaredMethod("startTimer", int.class);
+            Method cancel = a.getClass().getDeclaredMethod("cancelTimer");
+            start.setAccessible(true);
+            cancel.setAccessible(true);
+            AtomicReference<Throwable> failure = new AtomicReference<>();
+            runOnMainSync(() -> {
+                try {
+                    sound.setBoolean(a, false);
+                    execute.invoke(a,"Cancel my 7:30 PM alarm",evidence.invoke(null,"Cancel my 7:30 PM alarm"));
+                    if (monitor.getHits() != 1 || !note.getText().toString().contains("Asked Clock"))
+                        throw new AssertionError("Alarm handoff missing");
+                    result.putString("alarm", note.getText().toString() + " (intercepted)");
+                    if (deadline.getLong(a) != 0 || c.getSharedPreferences("timer", 0).contains("end")) {
+                        result.putString("timer", "Skipped, existing timer");
+                        return;
+                    }
+                    if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                            c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0 &&
+                            !a.getPreferences(0).getBoolean("askedAlerts", false)) {
+                        result.putString("timer", "Skipped to avoid requesting permission");
+                        return;
+                    }
+                    start.invoke(a, 120);
+                    long end = deadline.getLong(a);
+                    if (end == 0) throw new AssertionError("Timer not started");
+                    try {
+                        execute.invoke(a,"Remove my 10 second timer",evidence.invoke(null,"Remove my 10 second timer"));
+                        if (deadline.getLong(a) != end) throw new AssertionError("Wrong timer canceled");
+                        execute.invoke(a,"Remove my timer",evidence.invoke(null,"Remove my timer"));
+                        if (deadline.getLong(a) != 0 || c.getSharedPreferences("timer", 0).contains("end"))
+                            throw new AssertionError("Timer still active");
+                        result.putString("timer", "Mismatch preserved, then canceled and cleared");
+                    } finally {
+                        if (deadline.getLong(a) == end) cancel.invoke(a);
+                    }
+                } catch (Throwable t) { failure.set(t); }
+            });
+            if (failure.get() != null) throw new AssertionError(failure.get());
+        } finally {
+            removeMonitor(monitor);
+            runOnMainSync(a::finish);
+        }
+    }
+
+    @Override public void onStart() {
+        Bundle result = new Bundle();
+        try {
+            Context c = getTargetContext();
+            if (reading) {
+                new ReadingCheck(this,result).run();
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
+            if (routes) {
+                RouteCheck.run(c,result);
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
+            if (cancellation) {
+                testCancel(c, result);
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
+            ClassLoader loader = c.getClassLoader();
+            Class<?> needle = loader.loadClass("dev.pico.assistant.Needle");
+            Object router = needle.getConstructor(Context.class).newInstance(c);
+            Method timer = needle.getMethod("proposeTimer", int.class);
+            result.putString("timer_before", timer.invoke(router, 10).toString());
+            Class<?> lfm = loader.loadClass("dev.pico.assistant.Lfm");
+            Object chat = lfm.getConstructor(Context.class).newInstance(c);
+            Method reply = lfm.getMethod("reply", String.class);
+            Method release = lfm.getDeclaredMethod("release");
+            release.setAccessible(true);
+            result.putLong("before_kib", Debug.getPss());
+            String[] questions = {"What is the capital of France?", "What country is that city in?",
+                    "Why is the sky blue?", "What is 2 plus 3?"};
+            for (int i = 0; i < questions.length; i++) {
+                if (i == 3) {
+                    release.invoke(null);
+                    result.putLong("released_kib", Debug.getPss());
+                    chat = lfm.getConstructor(Context.class).newInstance(c);
+                }
+                long t = SystemClock.elapsedRealtime();
+                Object answer = reply.invoke(chat, questions[i]);
+                result.putString("answer" + i, (SystemClock.elapsedRealtime()-t) + "ms " + answer);
+                result.putLong("pss_kib" + i, Debug.getPss());
+            }
+            result.putString("timer_after", timer.invoke(router, 10).toString());
+            release.invoke(null);
+            if (!"true".equals(result.getString("timer_before")) || !"true".equals(result.getString("timer_after")))
+                throw new AssertionError("Needle validation failed");
+            testComposer(c, result);
+            finish(Activity.RESULT_OK, result);
+        } catch (Throwable t) {
+            result.putString("error", android.util.Log.getStackTraceString(t));
+            finish(Activity.RESULT_CANCELED, result);
+        }
+    }
+}

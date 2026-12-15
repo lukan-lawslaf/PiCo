@@ -3,7 +3,7 @@
 #include <jni.h>
 
 #include <array>
-#include <cstdio>
+#include <string>
 #include <cstring>
 #include <memory>
 #include <mutex>
@@ -12,20 +12,10 @@
 #include "cactus.h"
 
 namespace {
-constexpr char kTools[] = R"json([{
-    "name":"set_timer",
-    "description":"Start a countdown timer for the given number of seconds.",
-    "parameters":{
-        "type":"object",
-        "properties":{"seconds":{"type":"integer","description":"Duration in whole seconds."}},
-        "required":["seconds"]
-    }
-}])json";
-
 std::mutex engine_mutex;
 using Asset = std::unique_ptr<AAsset, decltype(&AAsset_close)>;
 Asset loaded_weights(nullptr, AAsset_close);
-bool initialized = false;
+std::string active_schema;
 
 bool load_weights(JNIEnv* env, jobject assets) {
     AAssetManager* manager = AAssetManager_fromJava(env, assets);
@@ -53,34 +43,39 @@ bool load_weights(JNIEnv* env, jobject assets) {
     return true;
 }
 
-bool initialize(JNIEnv* env, jobject assets) {
-    if (initialized) {
-        return true;
-    }
-    if (!loaded_weights && !load_weights(env, assets)) {
+bool initialize(JNIEnv* env, jobject assets, jbyteArray schema) {
+    if (!loaded_weights && !load_weights(env, assets)) return false;
+    jsize size=env->GetArrayLength(schema);
+    if (size<=0 || size>65536) return false;
+    std::string next(size, '\0');
+    env->GetByteArrayRegion(schema,0,size,reinterpret_cast<jbyte*>(next.data()));
+    if (env->ExceptionCheck()) return false;
+    if (active_schema==next) return true;
+    active_schema=std::move(next);
+    if (cactus_init("", active_schema.c_str(), nullptr)<0) {
+        active_schema.clear();
+        __android_log_print(ANDROID_LOG_ERROR, "PicoNeedle", "Tool binding failed: %s", cactus_last_error());
         return false;
     }
-    initialized = cactus_init("", kTools, nullptr) >= 0;
-    if (!initialized) {
-        __android_log_print(ANDROID_LOG_ERROR, "PicoNeedle", "Needle 3 initialization failed: %s", cactus_last_error());
-    }
-    return initialized;
+    return true;
 }
 }  // namespace
 
 extern "C" JNIEXPORT jbyteArray JNICALL
-Java_dev_pico_assistant_Needle_completeTimer(JNIEnv* env, jclass, jobject assets, jint seconds) {
+Java_dev_pico_assistant_Needle_infer(JNIEnv* env, jclass, jobject assets, jbyteArray query, jbyteArray schema) {
     std::lock_guard<std::mutex> lock(engine_mutex);
-    if (!initialize(env, assets)) {
+    if (!initialize(env, assets, schema)) {
         return nullptr;
     }
 
-    std::array<char, 80> prompt{};
-    std::snprintf(prompt.data(), prompt.size(), "Set a timer for %d %s.", seconds,
-                  seconds == 1 ? "second" : "seconds");
+    const auto size = env->GetArrayLength(query);
+    if (size < 1 || size > 2048) return nullptr;
+    std::string prompt(size, '\0');
+    env->GetByteArrayRegion(query, 0, size, reinterpret_cast<jbyte*>(prompt.data()));
+    if (env->ExceptionCheck() || prompt.find('\0') != std::string::npos) return nullptr;
     std::array<char, 65536> output{};
     cactus_reset();
-    if (cactus_complete(prompt.data(), nullptr, 0, 128, output.data(), output.size()) < 0) {
+    if (cactus_complete(prompt.data(), nullptr, 0, 192, output.data(), output.size()) < 0) {
         __android_log_print(ANDROID_LOG_ERROR, "PicoNeedle", "Needle 3 inference failed: %s", cactus_last_error());
         return nullptr;
     }
@@ -91,3 +86,5 @@ Java_dev_pico_assistant_Needle_completeTimer(JNIEnv* env, jclass, jobject assets
     }
     return bytes;
 }
+
+#include "vision.inc"

@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.pico.assistant.check">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>
+    <instrumentation android:name=".Probe" android:targetPackage="dev.pico.assistant"/>
+    <application android:label="Pico local tests"/>
+</manifest>

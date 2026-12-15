@@ -1,0 +1,54 @@
+Pico 0.5 · CMF Phone 2 Pro · Android 16 · synthetic routing smoke test
+See RouteCheck.java for inputs, starting at route100 in array order.
+The name after => is the validated or proposed tool, not proof of execution.
+"confirm" requires a user decision. No device actions dispatched in this suite.
+PSS snapshots in KiB, not a peak. LFM released before the Mirage fixture.
+
+after_vision_pss_kib=223486
+chat_pss_kib=384424
+mismatches=0
+post_vision=Needle set_timer 0.96
+route100=1409ms Needle set_timer 0.96 => set_timer
+route101=132ms Needle cancel_timer 0.90 => cancel_timer
+route102=169ms Needle get_timer_status 0.93 => get_timer_status
+route103=1703ms Needle set_alarm 0.46 → LFM → Needle set_alarm 0.77 → confirm => set_alarm
+route104=2704ms Needle dismiss_alarm 0.48 → LFM → Needle dismiss_alarm 0.86 → confirm => dismiss_alarm
+route105=1366ms Needle get_time 0.86 => get_time
+route106=163ms Needle get_date 0.89 => get_date
+route107=1243ms Needle open_app 0.61 → LFM → Needle open_app 0.82 => open_app
+route108=1365ms Needle set_volume 0.91 => set_volume
+route109=176ms Needle toggle_flashlight 0.81 => toggle_flashlight
+route110=144ms Needle get_battery 0.93 => get_battery
+route111=1486ms Needle open_settings 0.40 → LFM → Needle open_settings 0.44 → confirm => open_settings
+route112=3906ms Needle find_contact 0.41 → LFM → Needle find_contact 0.63 → confirm => find_contact
+route113=3092ms Needle draft_message 0.65 → LFM → Needle draft_message 0.89 => draft_message
+route114=2919ms Needle open_app 0.25 → LFM → Needle open_whatsapp_chat 0.50 → confirm => open_whatsapp_chat
+route115=2580ms Needle dial_contact 0.52 → LFM → Needle dial_contact 0.55 → confirm => dial_contact
+route116=1393ms Needle create_note 0.72 => create_note
+route117=194ms Needle search_notes 0.75 => search_notes
+route118=1777ms Needle set_reminder 0.14 → LFM → Needle set_reminder 0.28 → confirm => set_reminder
+route119=4110ms Needle create_event 0.15 → LFM → Needle create_event 0.25 → confirm => create_event
+route120=1368ms Needle describe_image 0.81 => describe_image
+route121=1599ms Needle describe_image 0.88 → LFM → Needle describe_screen 0.88 => describe_screen
+route122=3589ms Needle describe_image 0.69 → LFM → Needle describe_image 0.76 → confirm => extract_text
+route123=2798ms Needle describe_image 0.21 → LFM → Needle recall 0.52 → confirm => remember
+route124=2896ms Needle [] 0.05 → LFM → Needle recall 0.11 → confirm => recall
+route125=2758ms Needle forget 0.11 → LFM → Needle forget 0.23 → confirm => forget
+route126=3087ms Needle search_notes 0.44 → LFM chat => The capital of Italy is Rome.
+route127=193ms Needle [] 0.56 => I didn’t change anything. Please give one direct instruction.
+route128=2032ms Needle [] 0.33 → LFM → Needle set_timer 0.97 => set_timer
+route129=2881ms Needle [] 0.15 → LFM → clarify => How long should the timer run?
+route130=2065ms Needle set_timer 0.78 → LFM → Needle set_timer 0.72 → confirm => set_timer
+sqlite=note + memory lookup and forget OK (transaction rolled back)
+vision_description=Background: white
+Style: logo
+Visible objects: text logo.
+vision_ocr=PICO TEST
+vision_screenshot=Background: white
+Style: logo
+Visible objects: text logo.
+
+Readable text:
+PICO TEST
+INSTRUMENTATION_CODE: -1
+Success
