@@ -2,7 +2,7 @@
 
 An offline Android assistant that can start a timer, find a note or read a screenshot. Pico runs its models on your phone. The app has no Internet permission.
 
-**Android 0.6** · [Build for ARM64](android/README.md#build-from-source) · [Architecture](#how-pico-routes-a-request) · [26 tools](#what-you-can-ask) · [Windows prototype](#windows-prototype)
+**[Download Pico 0.6 for Android](https://github.com/lukan-lawslaf/PiCo/releases/download/v0.6/Pico.apk)** · [Release notes and SHA-256](https://github.com/lukan-lawslaf/PiCo/releases/tag/v0.6) · [Architecture](#how-pico-routes-a-request) · [26 tools](#what-you-can-ask) · [Windows prototype](#windows-prototype)
 
 <p align="center">
   <img src="docs/home-0.6.png" alt="Pico's star and orbit above a mountain lake, with voice and keyboard controls" width="40%">
@@ -17,7 +17,7 @@ The orbiting globe moves down as a reply grows. A soft shade follows the text so
 
 ### Try it on Android
 
-1. [Build 0.6](android/README.md#build-from-source) and install `android/build/Pico.apk` on a compatible ARM64 phone. The older [0.2 release](https://github.com/lukan-lawslaf/PiCo/releases/tag/v0.2) predates the interface and models shown here.
+1. Install the development-signed [0.6 APK](https://github.com/lukan-lawslaf/PiCo/releases/download/v0.6/Pico.apk) on a compatible ARM64 phone running Android 8 or later, or [build it from source](android/README.md#build-from-source). Local chat requires ARM64 FP16 and dot product instructions.
 2. In airplane mode, tap the keyboard and type or dictate **10 second ka timer lagao**. Review the text, tap Send and confirm if prompted.
 3. Ask **How much time is left?** or tap **Tools** for editable examples. Enable notifications for background alerts.
 
