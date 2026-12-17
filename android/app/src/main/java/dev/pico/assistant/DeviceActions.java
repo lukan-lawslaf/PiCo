@@ -119,6 +119,11 @@ public final class DeviceActions {
         return choices;
     }
 
+    static String takePhoto(Activity activity) {
+        return launch(activity,new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
+                ? "Camera opened. Tap the shutter to take your photo." : "I couldn't open a camera.";
+    }
+
     static String openApp(MainActivity activity, AppRequest request) {
         boolean camera = request.name.equalsIgnoreCase("Camera") || request.name.equalsIgnoreCase("the camera");
         if (camera && !request.extraAction && launch(activity, new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))) {

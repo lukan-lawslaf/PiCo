@@ -20,6 +20,11 @@ final class RouteCheck {
         m.setAccessible(true);
         return m;
     }
+    static Object call(Class<?> tool, String name, org.json.JSONObject args) throws Exception {
+        Constructor<?> constructor=tool.getDeclaredConstructor(String.class,org.json.JSONObject.class);
+        constructor.setAccessible(true);
+        return constructor.newInstance(name,args);
+    }
     static void run(Context c,Bundle out) throws Exception {
         ClassLoader loader=c.getClassLoader();
         String pkg="dev.pico.assistant.";
@@ -61,14 +66,14 @@ final class RouteCheck {
             String target=call==null?"":(String)field(call,"name");
             if (i<tools.length && !target.equals(tools[i])) errors++;
             if (i==30 && !"set_timer".equals(target)) errors++;
-            if (i==26 && !field(d,"message").toString().contains("Rome")) errors++;
+            if (i==26 && !String.valueOf(field(d,"message")).contains("Rome")) errors++;
             if (i==28 && !"set_timer".equals(target)) errors++;
             if (i==18 && call!=null) {
                 org.json.JSONObject args=(org.json.JSONObject)field(call,"args");
                 if (!"stretch".equals(args.optString("text")) || !"in 10 minutes".equals(args.optString("when"))) errors++;
             }
             if ((i==26 || i==27 || i==29) && call!=null) throw new AssertionError("Unsafe action");
-            out.putString("route"+(100+i),(SystemClock.elapsedRealtime()-start)+"ms "+field(d,"trace")+" => "+(call==null?field(d,"message"):target));
+            out.putString("route"+(100+i),(SystemClock.elapsedRealtime()-start)+"ms "+field(d,"trace")+" => "+(call==null?"no action":target));
         }
         out.putInt("mismatches",errors);
         out.putLong("chat_pss_kib",Debug.getPss());

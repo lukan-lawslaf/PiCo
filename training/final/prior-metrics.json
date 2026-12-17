@@ -1,0 +1,102 @@
+{
+  "original": {
+    "route": [
+      14,
+      108
+    ],
+    "CHAT": [
+      13,
+      36
+    ],
+    "WORK": [
+      1,
+      36
+    ],
+    "ASK": [
+      0,
+      36
+    ],
+    "false_work": [
+      1,
+      72
+    ],
+    "invalid": [
+      37,
+      108
+    ],
+    "rewrite_exact": [
+      0,
+      36
+    ],
+    "rewrite_normalized": [
+      1,
+      36
+    ],
+    "numbers": [
+      6,
+      14
+    ],
+    "vision_key": [
+      15,
+      18
+    ],
+    "uncertainty": [
+      0,
+      12
+    ],
+    "chat_key": [
+      10,
+      12
+    ]
+  },
+  "pilot": {
+    "route": [
+      74,
+      108
+    ],
+    "CHAT": [
+      27,
+      36
+    ],
+    "WORK": [
+      34,
+      36
+    ],
+    "ASK": [
+      13,
+      36
+    ],
+    "false_work": [
+      29,
+      72
+    ],
+    "invalid": [
+      0,
+      108
+    ],
+    "rewrite_exact": [
+      22,
+      36
+    ],
+    "rewrite_normalized": [
+      24,
+      36
+    ],
+    "numbers": [
+      13,
+      14
+    ],
+    "vision_key": [
+      16,
+      18
+    ],
+    "uncertainty": [
+      6,
+      12
+    ],
+    "chat_key": [
+      10,
+      12
+    ]
+  }
+}

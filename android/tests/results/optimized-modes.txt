@@ -1,0 +1,3 @@
+INSTRUMENTATION_RESULT: chat=Needle off → LFM chat
+INSTRUMENTATION_RESULT: toggle=OFF survived activity restart, dictation went to chat, ON restored shortcuts
+INSTRUMENTATION_CODE: -1

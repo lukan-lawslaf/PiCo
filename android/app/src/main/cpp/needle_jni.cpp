@@ -61,8 +61,15 @@ bool initialize(JNIEnv* env, jobject assets, jbyteArray schema) {
 }
 }  // namespace
 
+// Cactus 4.2.2 stores one prefix per linked runtime. Isolate the reversed
+// registry so a normal request does not evict both prefixes on every turn.
+#ifdef PICO_REVERSED
+#define PICO_INFER Java_dev_pico_assistant_Needle_inferReversed
+#else
+#define PICO_INFER Java_dev_pico_assistant_Needle_infer
+#endif
 extern "C" JNIEXPORT jbyteArray JNICALL
-Java_dev_pico_assistant_Needle_infer(JNIEnv* env, jclass, jobject assets, jbyteArray query, jbyteArray schema) {
+PICO_INFER(JNIEnv* env, jclass, jobject assets, jbyteArray query, jbyteArray schema) {
     std::lock_guard<std::mutex> lock(engine_mutex);
     if (!initialize(env, assets, schema)) {
         return nullptr;
@@ -87,4 +94,6 @@ Java_dev_pico_assistant_Needle_infer(JNIEnv* env, jclass, jobject assets, jbyteA
     return bytes;
 }
 
+#ifndef PICO_REVERSED
 #include "vision.inc"
+#endif

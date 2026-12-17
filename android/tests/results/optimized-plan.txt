@@ -1,0 +1,15 @@
+INSTRUMENTATION_RESULT: blocked=Needle [{"name":"set_brightness","arguments":{"percent":35}},{"name":"set_volume","arguments":{"percent":15}},{"name":"set_timer","arguments":{"seconds":60}}] 0.9392 → too many actions
+INSTRUMENTATION_RESULT: both_orders_pss_kib=201907
+INSTRUMENTATION_RESULT: one_order_pss_kib=123517
+INSTRUMENTATION_RESULT: pair_ms=5131
+INSTRUMENTATION_RESULT: review=Real two-action preview appeared and was canceled
+INSTRUMENTATION_RESULT: trace=Needle [{"name":"set_brightness","arguments":{"percent":50}},{"name":"set_volume","arguments":{"percent":42}}] 0.8864 → reversed [{"name":"set_brightness","arguments":{"percent":50}},{"name":"set_volume","arguments":{"percent":42}}] 0.8473 → validated
+INSTRUMENTATION_RESULT: ui=Two read-only results in one reply, queue empty
+INSTRUMENTATION_RESULT: validation=cutoffs, bad second actions, suppression passed
+INSTRUMENTATION_RESULT: warm_Check battery level=319 ms Needle [{"name":"get_battery","arguments":{}}] 0.6994 → reversed [{"name":"get_battery","arguments":{}}] 0.9425 → validated
+INSTRUMENTATION_RESULT: warm_Set a timer for 10 seconds=330 ms Needle [{"name":"set_timer","arguments":{"seconds":10}}] 0.9273 → reversed [{"name":"set_timer","arguments":{"seconds":10}}] 0.9347 → validated
+INSTRUMENTATION_RESULT: warm_Set brightness to 50 percent, then set volume to 42 percent=606 ms Needle [{"name":"set_brightness","arguments":{"percent":50}},{"name":"set_volume","arguments":{"percent":42}}] 0.8864 → reversed [{"name":"set_brightness","arguments":{"percent":50}},{"name":"set_volume","arguments":{"percent":42}}] 0.8473 → validated
+INSTRUMENTATION_RESULT: warm_Stop the timer=340 ms Needle [{"name":"cancel_timer","arguments":{}}] 0.7987 → reversed [{"name":"cancel_timer","arguments":{}}] 0.6191 → validated
+INSTRUMENTATION_RESULT: warm_Timer status=369 ms Needle [{"name":"get_timer_status","arguments":{}}] 0.9007 → reversed [{"name":"get_timer_status","arguments":{}}] 0.5370 → validated
+INSTRUMENTATION_RESULT: warm_pss_kib=202191
+INSTRUMENTATION_CODE: -1

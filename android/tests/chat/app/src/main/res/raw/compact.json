@@ -1,0 +1,21 @@
+[
+  "set_timer",
+  "cancel_timer",
+  "get_timer_status",
+  "get_time",
+  "set_volume",
+  "toggle_flashlight",
+  "draft_message",
+  "create_note",
+  "take_photo",
+  "create_album",
+  "move_photos",
+  "set_brightness",
+  "set_theme",
+  "play_music",
+  "control_music",
+  "open_app",
+  "dial_contact",
+  "speak",
+  "search_notes"
+]

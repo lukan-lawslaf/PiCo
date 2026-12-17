@@ -100,18 +100,19 @@ def stage_asset(cached, url, sha256):
     return target
 
 
-def build_engine(compiler):
+def build_engine(compiler, reverse=False):
     for filename, sha256 in ENGINE_FILES.items():
         download_if_needed(ENGINE_CACHE / filename, f"{ENGINE_URL}/{filename}", sha256)
 
-    output = MAIN / "jniLibs" / "arm64-v8a" / "libpico_needle.so"
+    output = MAIN / "jniLibs" / "arm64-v8a" / ("libpico_reverse.so" if reverse else "libpico_needle.so")
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as temporary:
         staged = Path(temporary) / output.name
         subprocess.run([
             compiler, "--target=aarch64-linux-android26", "-shared", "-fPIC", "-O2", "-std=c++17",
             "-static-libstdc++", "-fvisibility=hidden", "-Wl,--exclude-libs,ALL", "-Wl,--strip-all",
-            "-Wl,-z,defs", "-Wl,-z,max-page-size=16384", "-Wl,-soname,libpico_needle.so",
+            "-Wl,-z,defs", "-Wl,-z,max-page-size=16384", "-Wl,-soname," + output.name,
+            *(["-DPICO_REVERSED"] if reverse else []),
             "-I", ENGINE_CACHE, MAIN / "cpp" / "needle_jni.cpp", ENGINE_CACHE / "libcactus.a",
             "-landroid", "-llog", "-o", staged,
         ], check=True)
@@ -125,6 +126,7 @@ def main():
     args = parser.parse_args()
     try:
         engine = build_engine(find_compiler(args.ndk))
+        build_engine(find_compiler(args.ndk), reverse=True)
         cached_model = PICO / ".cache" / "cactus" / "models" / "needle3" / MODEL_REVISION / MODEL_FILE
         weights = stage_asset(cached_model, MODEL_URL, MODEL_HASH)
         cached_mirage = PICO / ".cache" / "cactus" / "models" / "mirage" / MIRAGE_REVISION / MIRAGE_FILE

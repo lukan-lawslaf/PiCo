@@ -17,6 +17,7 @@ import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -32,6 +33,8 @@ public final class SpeechIO implements AutoCloseable {
         void onCheckingMic(boolean checking);
         void onVolume(float rms);
         void onSpeaking(boolean active);
+        void onPlaybackComplete();
+        void onNoSpeech(String message);
         void onSpeechError(String message);
     }
 
@@ -55,6 +58,7 @@ public final class SpeechIO implements AutoCloseable {
     private TextToSpeech tts;
     private boolean ttsReady;
     private String pendingSpeech;
+    private final ArrayDeque<String> remainingSpeech = new ArrayDeque<>();
     private long nextUtterance;
     private String activeUtterance;
     private boolean closed;
@@ -83,13 +87,30 @@ public final class SpeechIO implements AutoCloseable {
             }
             return;
         }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S
-                || !SpeechRecognizer.isOnDeviceRecognitionAvailable(activity)) {
+        startListening(true);
+    }
+
+    void startLiveListening() {
+        startListening(false);
+    }
+
+    static boolean hasOnDeviceRecognition(Activity activity) {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                && SpeechRecognizer.isOnDeviceRecognitionAvailable(activity);
+    }
+
+    private void startListening(boolean requestPermission) {
+        if (closed || permissionPending || recognizer != null) return;
+        if (!hasOnDeviceRecognition(activity)) {
             listener.onSpeechError(RECOGNITION_UNAVAILABLE);
             return;
         }
         if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) {
+            if (!requestPermission) {
+                listener.onSpeechError(PERMISSION_REQUIRED);
+                return;
+            }
             permissionPending = true;
             activity.requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},
                     MICROPHONE_PERMISSION);
@@ -272,7 +293,10 @@ public final class SpeechIO implements AutoCloseable {
                         stopListening();
                     }
                 }
-                if (!closed) {
+                if (!closed && (error == SpeechRecognizer.ERROR_NO_MATCH
+                        || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)) {
+                    listener.onNoSpeech(recognitionError(error));
+                } else if (!closed) {
                     listener.onSpeechError(recognitionError(error));
                 }
             }
@@ -291,7 +315,7 @@ public final class SpeechIO implements AutoCloseable {
             String text = matches == null || matches.isEmpty() || matches.get(0) == null
                     ? "" : matches.get(0).trim();
             if (text.isEmpty()) {
-                listener.onSpeechError(recognitionError(SpeechRecognizer.ERROR_NO_MATCH));
+                listener.onNoSpeech(recognitionError(SpeechRecognizer.ERROR_NO_MATCH));
             } else {
                 listener.onTranscript(text);
             }
@@ -335,6 +359,9 @@ public final class SpeechIO implements AutoCloseable {
             @Override public void onDone(String utteranceId) {
                 main.post(() -> finishUtterance(utteranceId, false));
             }
+            @Override public void onStop(String utteranceId, boolean interrupted) {
+                main.post(() -> finishUtterance(utteranceId, true));
+            }
             @SuppressWarnings("deprecation")
             @Override public void onError(String utteranceId) {
                 main.post(() -> finishUtterance(utteranceId, true));
@@ -350,14 +377,46 @@ public final class SpeechIO implements AutoCloseable {
             return;
         }
         if (!selectOfflineVoice()) {
+            stopSpeaking();
             listener.onSpeechError(VOICE_UNAVAILABLE);
             return;
         }
+        remainingSpeech.clear();
+        remainingSpeech.addAll(speechChunks(text.trim(), TextToSpeech.getMaxSpeechInputLength()));
+        playNextChunk();
+    }
+
+    private static List<String> speechChunks(String text, int limit) {
+        List<String> chunks = new ArrayList<>();
+        int start = 0;
+        while (start < text.length()) {
+            int end = Math.min(text.length(), start + limit);
+            if (end < text.length()) {
+                int boundary = end;
+                int midpoint = start + limit / 2;
+                while (boundary > midpoint && !Character.isWhitespace(text.charAt(boundary - 1))) {
+                    boundary--;
+                }
+                if (boundary > midpoint) end = boundary;
+                if (Character.isHighSurrogate(text.charAt(end - 1))
+                        && Character.isLowSurrogate(text.charAt(end))) end--;
+            }
+            chunks.add(text.substring(start, end));
+            start = end;
+        }
+        return chunks;
+    }
+
+    private void playNextChunk() {
         String utterance = Long.toString(++nextUtterance);
         activeUtterance = utterance;
-        if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, utterance) != TextToSpeech.SUCCESS) {
-            finishUtterance(utterance, true);
+        String text = remainingSpeech.removeFirst();
+        try {
+            if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, utterance) == TextToSpeech.SUCCESS) return;
+        } catch (RuntimeException disconnected) {
+            // The voice service may disconnect between chunks.
         }
+        finishUtterance(utterance, true);
     }
 
     private boolean selectOfflineVoice() {
@@ -394,10 +453,16 @@ public final class SpeechIO implements AutoCloseable {
 
     private void finishUtterance(String utterance, boolean failed) {
         if (activeUtterance != null && activeUtterance.equals(utterance)) {
+            if (!failed && !remainingSpeech.isEmpty()) {
+                playNextChunk();
+                return;
+            }
+            remainingSpeech.clear();
             activeUtterance = null;
             if (!closed) listener.onSpeaking(false);
-            if (failed && !closed) {
-                listener.onSpeechError(VOICE_UNAVAILABLE);
+            if (!closed) {
+                if (failed) listener.onSpeechError(VOICE_UNAVAILABLE);
+                else listener.onPlaybackComplete();
             }
         }
     }
@@ -405,6 +470,7 @@ public final class SpeechIO implements AutoCloseable {
     public void stopSpeaking() {
         if (!closed) listener.onSpeaking(false);
         pendingSpeech = null;
+        remainingSpeech.clear();
         activeUtterance = null;
         if (tts != null) {
             tts.stop();

@@ -1,0 +1,15 @@
+INSTRUMENTATION_RESULT: boundary=passed
+INSTRUMENTATION_RESULT: registry_size=27
+INSTRUMENTATION_RESULT: test100={"query":"Open WhatsApp app","ms":262,"trace":"Needle [rule match: open_app] open_app {\"app\":\"WhatsApp\"} 0.9186 → validated","confirm":false,"call":{"name":"open_app","arguments":{"app":"WhatsApp"}}}
+INSTRUMENTATION_RESULT: test101={"query":"I want you to open the WhatsApp app","ms":123,"trace":"Needle [rule match: open_app] open_app {\"app\":\"WhatsApp\"} 0.9111 → validated","confirm":false,"call":{"name":"open_app","arguments":{"app":"WhatsApp"}}}
+INSTRUMENTATION_RESULT: test102={"query":"Call kunal","ms":177,"trace":"Needle [rule match: dial_contact] dial_contact {\"contact\":\"kunal\"} 0.8556 → validated","confirm":false,"call":{"name":"dial_contact","arguments":{"contact":"kunal"}}}
+INSTRUMENTATION_RESULT: test103={"query":"Dial kunal","ms":2450,"trace":"Needle [rule match: dial_contact] dial_contact {\"contact\":\"kunal\"} 0.7324 → below 75% → LFM WORK → Call kunal → Needle [rule match: dial_contact] dial_contact {\"contact\":\"kunal\"} 0.8556 → validated retry","confirm":true,"call":{"name":"dial_contact","arguments":{"contact":"kunal"}}}
+INSTRUMENTATION_RESULT: test104={"query":"Take a photo","ms":2152,"trace":"Needle take_photo {} 0.9053 → validated","confirm":false,"call":{"name":"take_photo","arguments":{}}}
+INSTRUMENTATION_RESULT: test105={"query":"What is WhatsApp?","ms":2952,"trace":"Needle open_app {\"app\":\"WhatsApp\"} 0.8036 → outside original rule → LFM CHAT","confirm":false,"call":null}
+INSTRUMENTATION_RESULT: test106={"query":"How do I open WhatsApp?","ms":3108,"trace":"Needle open_app {\"app\":\"WhatsApp\"} 0.8078 → outside original rule → LFM CHAT","confirm":false,"call":null}
+INSTRUMENTATION_RESULT: test107={"query":"Don't call Kunal","ms":4679,"trace":"Needle dial_contact {\"contact\":\"Kunal\"} 0.4803 → below 75% → LFM CHAT","confirm":false,"call":null}
+INSTRUMENTATION_RESULT: test108={"query":"Open Clash Royale","ms":224,"trace":"Needle [rule match: open_app] open_app {\"app\":\"Clash Royale\"} 0.8958 → validated","confirm":false,"call":{"name":"open_app","arguments":{"app":"Clash Royale"}}}
+INSTRUMENTATION_RESULT: test109={"query":"Set a timer for 10 seconds","ms":5250,"trace":"Needle set_timer {\"seconds\":10} 0.9608 → validated","confirm":false,"call":{"name":"set_timer","arguments":{"seconds":10}}}
+INSTRUMENTATION_RESULT: test110={"query":"Cancel my timer","ms":162,"trace":"Needle cancel_timer {} 0.8556 → validated","confirm":false,"call":{"name":"cancel_timer","arguments":{}}}
+INSTRUMENTATION_RESULT: test111={"query":"Timer status","ms":177,"trace":"Needle get_timer_status {} 0.9088 → validated","confirm":false,"call":{"name":"get_timer_status","arguments":{}}}
+INSTRUMENTATION_CODE: -1

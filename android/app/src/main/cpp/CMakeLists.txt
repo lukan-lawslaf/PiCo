@@ -30,10 +30,79 @@ file(WRITE "${mapped}" "#include \"apk_weights.h\"\n${before}
     mapped_data_ = mmap64(nullptr, file_size_, PROT_READ, MAP_SHARED, fd_, offset);
 ${after}")
 get_target_property(units cactus SOURCES)
-list(REMOVE_ITEM units "${io}" "${CACTUS_DIR}/cactus/telemetry/telemetry.cpp")
-set_property(TARGET cactus PROPERTY SOURCES "${units};${mapped};${CMAKE_CURRENT_SOURCE_DIR}/offline.cpp")
+
+# Use the same context size for cache allocation and the completion budget.
+set(context_tokens 1024)
+set(init "${CACTUS_DIR}/cactus/ffi/cactus_init.cpp")
+set(complete "${CACTUS_DIR}/cactus/ffi/cactus_complete.cpp")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${io}" "${init}" "${complete}")
+file(READ "${init}" source)
+string(REPLACE "DEFAULT_CONTEXT_SIZE = 512;" "DEFAULT_CONTEXT_SIZE = ${context_tokens};" source "${source}")
+if(NOT source MATCHES "DEFAULT_CONTEXT_SIZE = ${context_tokens};")
+    message(FATAL_ERROR "Unexpected Cactus context initialization")
+endif()
+set(lfm_init "${CMAKE_CURRENT_BINARY_DIR}/lfm_cactus_init.cpp")
+file(CONFIGURE OUTPUT "${lfm_init}" CONTENT "${source}" @ONLY)
+
+# Count and limit the same formatted tokens used by Cactus for completion.
+file(READ "${complete}" source)
+set(prepare "auto prompt = prepare_prompt(handle, messages_json, options_json, tools_json, true, true, pcm_buffer, pcm_buffer_size);")
+string(FIND "${source}" "${prepare}" start)
+if(start LESS 0)
+    message(FATAL_ERROR "Unexpected Cactus completion preparation")
+endif()
+string(REPLACE "${prepare}" "${prepare}
+        if (prompt.tokens.size() > ${context_tokens} || prompt.options.max_tokens > ${context_tokens} - prompt.tokens.size()) {
+            throw std::runtime_error(\"LFM prompt and output exceed the context budget\");
+        }" source "${source}")
+string(APPEND source [=[
+
+namespace pico {
+void configure_lfm_window(cactus_model_t model, size_t tokens) {
+    static_cast<CactusModelHandle*>(model)->model->set_cache_window(tokens);
+}
+
+size_t count_lfm_prompt_tokens(cactus_model_t model, const char* messages, const char* options) {
+    auto* handle = static_cast<CactusModelHandle*>(model);
+    return prepare_prompt(handle, messages, options, nullptr, false, true).tokens.size();
+}
+
+// A three-label decoder. The trained labels have distinct first tokens, so
+// a single model decision uniquely identifies the entire allowed string.
+// Constrain all candidates equally, never inspect the user's words here.
+const char* classify(cactus_model_t model, const char* messages, const char* options, size_t budget) {
+    auto* handle = static_cast<CactusModelHandle*>(model);
+    auto prompt = prepare_prompt(handle, messages, options, nullptr, true, true);
+    if (prompt.tokens.empty() || prompt.tokens.size() > budget) return nullptr;
+    auto& net = *handle->model;
+    std::unordered_map<uint32_t, const char*> labels;
+    std::unordered_map<uint32_t, float> allowed;
+    for (const char* label : {"CHAT","WORK","ASK"}) {
+        auto ids = net.get_tokenizer()->encode(label);
+        if (ids.empty() || !labels.emplace(ids.front(),label).second) return nullptr;
+        allowed[ids.front()] = 100.0f;
+    }
+    auto prefill = do_prefill(handle, prompt, prompt.tokens);
+    if (prefill.remaining_tokens.empty()) return nullptr;
+    net.set_vocab_bias(allowed);
+    struct ClearBias {
+        Model& net;
+        ~ClearBias() { net.clear_vocab_bias(); }
+    } clear{net};
+    auto token = net.decode(prefill.remaining_tokens, 0.0f, 1.0f, 1, "", nullptr, 0.0f, 1.0f);
+    auto it = labels.find(token);
+    return it == labels.end() ? nullptr : it->second;
+}
+}
+]=])
+set(lfm_complete "${CMAKE_CURRENT_BINARY_DIR}/lfm_cactus_complete.cpp")
+file(CONFIGURE OUTPUT "${lfm_complete}" CONTENT "${source}" @ONLY)
+
+list(REMOVE_ITEM units "${io}" "${init}" "${complete}" "${CACTUS_DIR}/cactus/telemetry/telemetry.cpp")
+set_property(TARGET cactus PROPERTY SOURCES "${units};${mapped};${lfm_init};${lfm_complete};${CMAKE_CURRENT_SOURCE_DIR}/offline.cpp")
 target_include_directories(cactus PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 add_library(pico_lfm SHARED lfm_jni.cpp)
 target_compile_features(pico_lfm PRIVATE cxx_std_20)
+target_compile_definitions(pico_lfm PRIVATE PICO_LFM_CONTEXT_TOKENS=${context_tokens})
 target_link_libraries(pico_lfm PRIVATE cactus android log)
 target_link_options(pico_lfm PRIVATE -Wl,--exclude-libs,ALL -Wl,--gc-sections -Wl,-z,max-page-size=16384 -Wl,-s)

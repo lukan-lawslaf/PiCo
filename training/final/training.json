@@ -1,0 +1,30 @@
+[
+  {
+    "epoch": 1,
+    "train_loss": 0.43950078139484106,
+    "validation": {
+      "chat": 1.9459,
+      "rewrite": 0.0154,
+      "vision": 0.0209,
+      "route": 0.0318
+    },
+    "macro": 0.5035,
+    "steps": 297,
+    "seconds": 119.3,
+    "peak_GiB": 5.38
+  },
+  {
+    "epoch": 2,
+    "train_loss": 0.12884004038797753,
+    "validation": {
+      "chat": 1.9725,
+      "rewrite": 0.0017,
+      "vision": 0.0124,
+      "route": 0.0022
+    },
+    "macro": 0.4972,
+    "steps": 594,
+    "seconds": 111.6,
+    "peak_GiB": 5.38
+  }
+]

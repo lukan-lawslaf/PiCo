@@ -58,6 +58,20 @@ final class Art {
                     c.drawCircle(12,13,8,pen); line(c,12,9,12,13,15,15);
                     line(c,3,6,6,3); line(c,18,3,21,6);
                     line(c,7,19.5f,5,22); line(c,17,19.5f,19,22); break;
+                case "settings":
+                    c.drawCircle(12,12,3,pen);
+                    c.drawCircle(12,12,7.5f,pen);
+                    c.save();
+                    pen.setStrokeWidth(3.2f);
+                    for (int i=0;i<8;i++) {
+                        line(c,12,4,12,2);
+                        c.rotate(45,12,12);
+                    }
+                    c.restore(); break;
+                case "gallery":
+                    c.drawRoundRect(2,3,22,21,4,4,pen);
+                    c.drawCircle(8,9,1.6f,pen);
+                    line(c,3,18,9,13,12,16,17,10,22,15); break;
                 case "camera":
                     line(c,3,7,8,7,10,4,14,4,16,7,21,7,21,20,3,20,3,7);
                     c.drawCircle(12,13,3.5f,pen); break;

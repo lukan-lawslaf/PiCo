@@ -1,0 +1,15 @@
+Pico English 0.8 — modified model
+
+The LFM model files in Pico-English.apk under assets/lfm/ are a modified
+distribution of LiquidAI/LFM2.5-350M. Pico trained an English LoRA adapter,
+merged its weights into the base model and converted the result to the
+Cactus runtime format with INT4 quantization. These changes are by the
+Pico project. The original model is available at
+https://huggingface.co/LiquidAI/LFM2.5-350M
+
+Base revision: 9921cd4d82c0e3986887aa4b376f9446729ef8a3
+Modified bundle: 91868e2b7b24d2d37da4137b00d58c9dcd4747e753c7aa65b03b1629631afd3a
+
+The APK includes the LFM Open License at assets/LiquidAI-LICENSE and
+the Cactus licenses at assets/cactus-license.txt and
+assets/cactus-engine-license.txt.

@@ -1,0 +1,351 @@
+[
+  {
+    "query": "What time is it and what's today's date?",
+    "expected": [
+      {
+        "name": "get_time",
+        "arguments": {}
+      },
+      {
+        "name": "get_date",
+        "arguments": {}
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "Tell me the date and time",
+    "expected": [
+      {
+        "name": "get_date",
+        "arguments": {}
+      },
+      {
+        "name": "get_time",
+        "arguments": {}
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "Check my battery level and tell me today's date",
+    "expected": [
+      {
+        "name": "get_battery",
+        "arguments": {}
+      },
+      {
+        "name": "get_date",
+        "arguments": {}
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "How much battery do I have and what time is it?",
+    "expected": [
+      {
+        "name": "get_battery",
+        "arguments": {}
+      },
+      {
+        "name": "get_time",
+        "arguments": {}
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "Set volume to 25 percent and set a timer for 30 seconds",
+    "expected": [
+      {
+        "name": "set_volume",
+        "arguments": {
+          "percent": 25
+        }
+      },
+      {
+        "name": "set_timer",
+        "arguments": {
+          "seconds": 30
+        }
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "Turn the flashlight off and open Chrome",
+    "expected": [
+      {
+        "name": "toggle_flashlight",
+        "arguments": {
+          "state": "off"
+        }
+      },
+      {
+        "name": "open_app",
+        "arguments": {
+          "app": "Chrome"
+        }
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "Please call Kunal and then open WhatsApp",
+    "expected": [
+      {
+        "name": "dial_contact",
+        "arguments": {
+          "contact": "Kunal"
+        }
+      },
+      {
+        "name": "open_app",
+        "arguments": {
+          "app": "WhatsApp"
+        }
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "Visit example.com and play jazz",
+    "expected": [
+      {
+        "name": "open_website",
+        "arguments": {
+          "url": "example.com"
+        }
+      },
+      {
+        "name": "play_music",
+        "arguments": {
+          "query": "jazz"
+        }
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "Pause music and turn the volume down",
+    "expected": [
+      {
+        "name": "control_music",
+        "arguments": {
+          "action": "pause"
+        }
+      },
+      {
+        "name": "adjust_setting",
+        "arguments": {
+          "setting": "volume",
+          "direction": "down"
+        }
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "Set an alarm for 6 AM and remind me to pack at 7 AM",
+    "expected": [
+      {
+        "name": "set_alarm",
+        "arguments": {
+          "time": "6 AM"
+        }
+      },
+      {
+        "name": "set_reminder",
+        "arguments": {
+          "text": "pack",
+          "when": "at 7 AM"
+        }
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "Read hello aloud and take a screenshot",
+    "expected": [
+      {
+        "name": "speak",
+        "arguments": {
+          "text": "hello"
+        }
+      },
+      {
+        "name": "take_screenshot",
+        "arguments": {}
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "Create an album called Family and move holiday photos into it",
+    "expected": [
+      {
+        "name": "create_album",
+        "arguments": {
+          "name": "Family"
+        }
+      },
+      {
+        "name": "move_photos",
+        "arguments": {
+          "album": "Family",
+          "filter": "holiday"
+        }
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "Check the battery, give me the date and tell me what time it is",
+    "expected": [
+      {
+        "name": "get_battery",
+        "arguments": {}
+      },
+      {
+        "name": "get_date",
+        "arguments": {}
+      },
+      {
+        "name": "get_time",
+        "arguments": {}
+      }
+    ],
+    "group": "triple"
+  },
+  {
+    "query": "Set brightness to 35 percent, volume to 15 percent and start a 60 second timer",
+    "expected": [
+      {
+        "name": "set_brightness",
+        "arguments": {
+          "percent": 35
+        }
+      },
+      {
+        "name": "set_volume",
+        "arguments": {
+          "percent": 15
+        }
+      },
+      {
+        "name": "set_timer",
+        "arguments": {
+          "seconds": 60
+        }
+      }
+    ],
+    "group": "triple"
+  },
+  {
+    "query": "Open Camera, take a photo and open Photos",
+    "expected": [
+      {
+        "name": "open_app",
+        "arguments": {
+          "app": "Camera"
+        }
+      },
+      {
+        "name": "take_photo",
+        "arguments": {}
+      },
+      {
+        "name": "open_app",
+        "arguments": {
+          "app": "Photos"
+        }
+      }
+    ],
+    "group": "triple"
+  },
+  {
+    "query": "Pause music, turn off the flashlight and call Sam",
+    "expected": [
+      {
+        "name": "control_music",
+        "arguments": {
+          "action": "pause"
+        }
+      },
+      {
+        "name": "toggle_flashlight",
+        "arguments": {
+          "state": "off"
+        }
+      },
+      {
+        "name": "dial_contact",
+        "arguments": {
+          "contact": "Sam"
+        }
+      }
+    ],
+    "group": "triple"
+  },
+  {
+    "query": "Check the time, date, battery and timer status",
+    "expected": [
+      {
+        "name": "get_time",
+        "arguments": {}
+      },
+      {
+        "name": "get_date",
+        "arguments": {}
+      },
+      {
+        "name": "get_battery",
+        "arguments": {}
+      },
+      {
+        "name": "get_timer_status",
+        "arguments": {}
+      }
+    ],
+    "group": "long"
+  },
+  {
+    "query": "Open Maps, take a screenshot, open Notes and create a note saying home",
+    "expected": [
+      {
+        "name": "open_app",
+        "arguments": {
+          "app": "Maps"
+        }
+      },
+      {
+        "name": "take_screenshot",
+        "arguments": {}
+      },
+      {
+        "name": "open_app",
+        "arguments": {
+          "app": "Notes"
+        }
+      },
+      {
+        "name": "create_note",
+        "arguments": {
+          "text": "home"
+        }
+      }
+    ],
+    "group": "long"
+  },
+  {
+    "query": "Don't call Maya or send a message",
+    "expected": [],
+    "group": "control"
+  },
+  {
+    "query": "How can I set brightness and volume on Android?",
+    "expected": [],
+    "group": "control"
+  }
+]

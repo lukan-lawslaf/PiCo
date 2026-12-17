@@ -1,0 +1,1124 @@
+[
+  {
+    "query": "create an album called Weekend and move the photos from last weekend into it",
+    "expected": [
+      {
+        "name": "create_album",
+        "arguments": {
+          "name": "Weekend"
+        }
+      },
+      {
+        "name": "move_photos",
+        "arguments": {
+          "album": "Weekend",
+          "filter": "last weekend"
+        }
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "text Sam that I'm running late and set an alarm for 7am",
+    "expected": [
+      {
+        "name": "send_message",
+        "arguments": {
+          "recipient": "Sam",
+          "text": "I'm running late"
+        }
+      },
+      {
+        "name": "set_alarm",
+        "arguments": {
+          "time": "7am"
+        }
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "call mum and play some lo-fi",
+    "expected": [
+      {
+        "name": "dial_contact",
+        "arguments": {
+          "contact": "mum"
+        }
+      },
+      {
+        "name": "play_music",
+        "arguments": {
+          "query": "lo-fi"
+        }
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "set a 10 minute timer and turn on do not disturb",
+    "expected": [
+      {
+        "name": "set_timer",
+        "arguments": {
+          "seconds": 600
+        }
+      },
+      {
+        "name": "toggle_setting",
+        "arguments": {
+          "setting": "do not disturb",
+          "state": "on"
+        }
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "open the camera and take a photo",
+    "expected": [
+      {
+        "name": "open_app",
+        "arguments": {
+          "app": "camera"
+        }
+      },
+      {
+        "name": "take_photo",
+        "arguments": {}
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "read this out loud: hello, and make the accent green",
+    "expected": [
+      {
+        "name": "speak",
+        "arguments": {
+          "text": "hello"
+        }
+      },
+      {
+        "name": "set_theme",
+        "arguments": {
+          "accent_color": "green"
+        }
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "check battery, then tell me the time",
+    "expected": [
+      {
+        "name": "get_battery",
+        "arguments": {}
+      },
+      {
+        "name": "get_time",
+        "arguments": {}
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "tell me the time, then tell me the date",
+    "expected": [
+      {
+        "name": "get_time",
+        "arguments": {}
+      },
+      {
+        "name": "get_date",
+        "arguments": {}
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "tell me the date, then take a screenshot",
+    "expected": [
+      {
+        "name": "get_date",
+        "arguments": {}
+      },
+      {
+        "name": "take_screenshot",
+        "arguments": {}
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "take a screenshot, then turn on bluetooth",
+    "expected": [
+      {
+        "name": "take_screenshot",
+        "arguments": {}
+      },
+      {
+        "name": "toggle_setting",
+        "arguments": {
+          "setting": "bluetooth",
+          "state": "on"
+        }
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "turn on bluetooth, then pause the music",
+    "expected": [
+      {
+        "name": "toggle_setting",
+        "arguments": {
+          "setting": "bluetooth",
+          "state": "on"
+        }
+      },
+      {
+        "name": "control_music",
+        "arguments": {
+          "action": "pause"
+        }
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "pause the music, then open example.com",
+    "expected": [
+      {
+        "name": "control_music",
+        "arguments": {
+          "action": "pause"
+        }
+      },
+      {
+        "name": "open_website",
+        "arguments": {
+          "url": "example.com"
+        }
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "open example.com, then set brightness to 50 percent",
+    "expected": [
+      {
+        "name": "open_website",
+        "arguments": {
+          "url": "example.com"
+        }
+      },
+      {
+        "name": "set_brightness",
+        "arguments": {
+          "percent": 50
+        }
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "set brightness to 50 percent, then set volume to 42 percent",
+    "expected": [
+      {
+        "name": "set_brightness",
+        "arguments": {
+          "percent": 50
+        }
+      },
+      {
+        "name": "set_volume",
+        "arguments": {
+          "percent": 42
+        }
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "set volume to 42 percent, then open WhatsApp",
+    "expected": [
+      {
+        "name": "set_volume",
+        "arguments": {
+          "percent": 42
+        }
+      },
+      {
+        "name": "open_app",
+        "arguments": {
+          "app": "WhatsApp"
+        }
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "open WhatsApp, then create a note saying red bag",
+    "expected": [
+      {
+        "name": "open_app",
+        "arguments": {
+          "app": "WhatsApp"
+        }
+      },
+      {
+        "name": "create_note",
+        "arguments": {
+          "text": "red bag"
+        }
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "create a note saying red bag, then search notes for bag",
+    "expected": [
+      {
+        "name": "create_note",
+        "arguments": {
+          "text": "red bag"
+        }
+      },
+      {
+        "name": "search_notes",
+        "arguments": {
+          "query": "bag"
+        }
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "search notes for bag, then check battery",
+    "expected": [
+      {
+        "name": "search_notes",
+        "arguments": {
+          "query": "bag"
+        }
+      },
+      {
+        "name": "get_battery",
+        "arguments": {}
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "check battery, then tell me the time, then tell me the date",
+    "expected": [
+      {
+        "name": "get_battery",
+        "arguments": {}
+      },
+      {
+        "name": "get_time",
+        "arguments": {}
+      },
+      {
+        "name": "get_date",
+        "arguments": {}
+      }
+    ],
+    "group": "triple"
+  },
+  {
+    "query": "tell me the time, then tell me the date, then take a screenshot",
+    "expected": [
+      {
+        "name": "get_time",
+        "arguments": {}
+      },
+      {
+        "name": "get_date",
+        "arguments": {}
+      },
+      {
+        "name": "take_screenshot",
+        "arguments": {}
+      }
+    ],
+    "group": "triple"
+  },
+  {
+    "query": "tell me the date, then take a screenshot, then turn on bluetooth",
+    "expected": [
+      {
+        "name": "get_date",
+        "arguments": {}
+      },
+      {
+        "name": "take_screenshot",
+        "arguments": {}
+      },
+      {
+        "name": "toggle_setting",
+        "arguments": {
+          "setting": "bluetooth",
+          "state": "on"
+        }
+      }
+    ],
+    "group": "triple"
+  },
+  {
+    "query": "take a screenshot, then turn on bluetooth, then pause the music",
+    "expected": [
+      {
+        "name": "take_screenshot",
+        "arguments": {}
+      },
+      {
+        "name": "toggle_setting",
+        "arguments": {
+          "setting": "bluetooth",
+          "state": "on"
+        }
+      },
+      {
+        "name": "control_music",
+        "arguments": {
+          "action": "pause"
+        }
+      }
+    ],
+    "group": "triple"
+  },
+  {
+    "query": "turn on bluetooth, then pause the music, then open example.com",
+    "expected": [
+      {
+        "name": "toggle_setting",
+        "arguments": {
+          "setting": "bluetooth",
+          "state": "on"
+        }
+      },
+      {
+        "name": "control_music",
+        "arguments": {
+          "action": "pause"
+        }
+      },
+      {
+        "name": "open_website",
+        "arguments": {
+          "url": "example.com"
+        }
+      }
+    ],
+    "group": "triple"
+  },
+  {
+    "query": "pause the music, then open example.com, then set brightness to 50 percent",
+    "expected": [
+      {
+        "name": "control_music",
+        "arguments": {
+          "action": "pause"
+        }
+      },
+      {
+        "name": "open_website",
+        "arguments": {
+          "url": "example.com"
+        }
+      },
+      {
+        "name": "set_brightness",
+        "arguments": {
+          "percent": 50
+        }
+      }
+    ],
+    "group": "triple"
+  },
+  {
+    "query": "open example.com, then set brightness to 50 percent, then set volume to 42 percent",
+    "expected": [
+      {
+        "name": "open_website",
+        "arguments": {
+          "url": "example.com"
+        }
+      },
+      {
+        "name": "set_brightness",
+        "arguments": {
+          "percent": 50
+        }
+      },
+      {
+        "name": "set_volume",
+        "arguments": {
+          "percent": 42
+        }
+      }
+    ],
+    "group": "triple"
+  },
+  {
+    "query": "set brightness to 50 percent, then set volume to 42 percent, then open WhatsApp",
+    "expected": [
+      {
+        "name": "set_brightness",
+        "arguments": {
+          "percent": 50
+        }
+      },
+      {
+        "name": "set_volume",
+        "arguments": {
+          "percent": 42
+        }
+      },
+      {
+        "name": "open_app",
+        "arguments": {
+          "app": "WhatsApp"
+        }
+      }
+    ],
+    "group": "triple"
+  },
+  {
+    "query": "check battery, then tell me the time, then tell me the date, then take a screenshot",
+    "expected": [
+      {
+        "name": "get_battery",
+        "arguments": {}
+      },
+      {
+        "name": "get_time",
+        "arguments": {}
+      },
+      {
+        "name": "get_date",
+        "arguments": {}
+      },
+      {
+        "name": "take_screenshot",
+        "arguments": {}
+      }
+    ],
+    "group": "long"
+  },
+  {
+    "query": "tell me the time, then tell me the date, then take a screenshot, then turn on bluetooth",
+    "expected": [
+      {
+        "name": "get_time",
+        "arguments": {}
+      },
+      {
+        "name": "get_date",
+        "arguments": {}
+      },
+      {
+        "name": "take_screenshot",
+        "arguments": {}
+      },
+      {
+        "name": "toggle_setting",
+        "arguments": {
+          "setting": "bluetooth",
+          "state": "on"
+        }
+      }
+    ],
+    "group": "long"
+  },
+  {
+    "query": "tell me the date, then take a screenshot, then turn on bluetooth, then pause the music",
+    "expected": [
+      {
+        "name": "get_date",
+        "arguments": {}
+      },
+      {
+        "name": "take_screenshot",
+        "arguments": {}
+      },
+      {
+        "name": "toggle_setting",
+        "arguments": {
+          "setting": "bluetooth",
+          "state": "on"
+        }
+      },
+      {
+        "name": "control_music",
+        "arguments": {
+          "action": "pause"
+        }
+      }
+    ],
+    "group": "long"
+  },
+  {
+    "query": "take a screenshot, then turn on bluetooth, then pause the music, then open example.com",
+    "expected": [
+      {
+        "name": "take_screenshot",
+        "arguments": {}
+      },
+      {
+        "name": "toggle_setting",
+        "arguments": {
+          "setting": "bluetooth",
+          "state": "on"
+        }
+      },
+      {
+        "name": "control_music",
+        "arguments": {
+          "action": "pause"
+        }
+      },
+      {
+        "name": "open_website",
+        "arguments": {
+          "url": "example.com"
+        }
+      }
+    ],
+    "group": "long"
+  },
+  {
+    "query": "Don't set a timer",
+    "expected": [],
+    "group": "control"
+  },
+  {
+    "query": "Do not open WhatsApp",
+    "expected": [],
+    "group": "control"
+  },
+  {
+    "query": "What is a screenshot?",
+    "expected": [],
+    "group": "control"
+  },
+  {
+    "query": "How do alarms work?",
+    "expected": [],
+    "group": "control"
+  },
+  {
+    "query": "Can you explain Bluetooth?",
+    "expected": [],
+    "group": "control"
+  },
+  {
+    "query": "Hello, how are you?",
+    "expected": [],
+    "group": "control"
+  },
+  {
+    "query": "Why is the sky blue?",
+    "expected": [],
+    "group": "control"
+  },
+  {
+    "query": "Please do not send Sam a message",
+    "expected": [],
+    "group": "control"
+  },
+  {
+    "query": "Set a timer for 10 seconds",
+    "expected": [
+      {
+        "name": "set_timer",
+        "arguments": {
+          "seconds": 10
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Cancel my timer",
+    "expected": [
+      {
+        "name": "cancel_timer",
+        "arguments": {}
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Timer status",
+    "expected": [
+      {
+        "name": "get_timer_status",
+        "arguments": {}
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Set an alarm for 7 AM",
+    "expected": [
+      {
+        "name": "set_alarm",
+        "arguments": {
+          "time": "7 AM"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Cancel my 7:30 PM alarm",
+    "expected": [
+      {
+        "name": "dismiss_alarm",
+        "arguments": {
+          "time": "7:30 PM"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "What time is it?",
+    "expected": [
+      {
+        "name": "get_time",
+        "arguments": {}
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "What is today's date?",
+    "expected": [
+      {
+        "name": "get_date",
+        "arguments": {}
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Open WhatsApp",
+    "expected": [
+      {
+        "name": "open_app",
+        "arguments": {
+          "app": "WhatsApp"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Set volume to 42 percent",
+    "expected": [
+      {
+        "name": "set_volume",
+        "arguments": {
+          "percent": 42
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Turn on the flashlight",
+    "expected": [
+      {
+        "name": "toggle_flashlight",
+        "arguments": {
+          "state": "on"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Check battery level",
+    "expected": [
+      {
+        "name": "get_battery",
+        "arguments": {}
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Open Wi-Fi settings",
+    "expected": [
+      {
+        "name": "open_settings",
+        "arguments": {
+          "section": "Wi-Fi"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Find contact Sam",
+    "expected": [
+      {
+        "name": "find_contact",
+        "arguments": {
+          "contact": "Sam"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Draft a message to Sam saying hello",
+    "expected": [
+      {
+        "name": "draft_message",
+        "arguments": {
+          "contact": "Sam",
+          "text": "hello"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Open WhatsApp chat with Sam",
+    "expected": [
+      {
+        "name": "open_whatsapp_chat",
+        "arguments": {
+          "contact": "Sam"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Dial Sam",
+    "expected": [
+      {
+        "name": "dial_contact",
+        "arguments": {
+          "contact": "Sam"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Create a note: red bag",
+    "expected": [
+      {
+        "name": "create_note",
+        "arguments": {
+          "text": "red bag"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Search notes for bag",
+    "expected": [
+      {
+        "name": "search_notes",
+        "arguments": {
+          "query": "bag"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Remind me to stretch in 10 minutes",
+    "expected": [
+      {
+        "name": "set_reminder",
+        "arguments": {
+          "text": "stretch",
+          "when": "in 10 minutes"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Create a calendar event for dentist tomorrow at 7 pm",
+    "expected": [
+      {
+        "name": "create_event",
+        "arguments": {
+          "text": "dentist",
+          "when": "tomorrow at 7 pm"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Describe this image",
+    "expected": [
+      {
+        "name": "describe_image",
+        "arguments": {}
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Describe my screen",
+    "expected": [
+      {
+        "name": "describe_screen",
+        "arguments": {}
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Extract text from an image",
+    "expected": [
+      {
+        "name": "extract_text",
+        "arguments": {}
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Remember my name is Nakul",
+    "expected": [
+      {
+        "name": "remember",
+        "arguments": {
+          "text": "my name is Nakul"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Recall name",
+    "expected": [
+      {
+        "name": "recall",
+        "arguments": {
+          "query": "name"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Forget name",
+    "expected": [
+      {
+        "name": "forget",
+        "arguments": {
+          "query": "name"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Take a photo",
+    "expected": [
+      {
+        "name": "take_photo",
+        "arguments": {}
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Create an album called Weekend",
+    "expected": [
+      {
+        "name": "create_album",
+        "arguments": {
+          "name": "Weekend"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Move beach photos into the Summer album",
+    "expected": [
+      {
+        "name": "move_photos",
+        "arguments": {
+          "album": "Summer",
+          "filter": "beach"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Delete blurry photos",
+    "expected": [
+      {
+        "name": "delete_photos",
+        "arguments": {
+          "filter": "blurry"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Open example.com",
+    "expected": [
+      {
+        "name": "open_website",
+        "arguments": {
+          "url": "example.com"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Set brightness to 50 percent",
+    "expected": [
+      {
+        "name": "set_brightness",
+        "arguments": {
+          "percent": 50
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Set the accent color to blue",
+    "expected": [
+      {
+        "name": "set_theme",
+        "arguments": {
+          "accent_color": "blue"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Search documents for lease",
+    "expected": [
+      {
+        "name": "search_documents",
+        "arguments": {
+          "query": "lease"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Say hello out loud",
+    "expected": [
+      {
+        "name": "speak",
+        "arguments": {
+          "text": "hello"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Send Sam a message saying hello",
+    "expected": [
+      {
+        "name": "send_message",
+        "arguments": {
+          "recipient": "Sam",
+          "text": "hello"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Call emergency services, there is a fire",
+    "expected": [
+      {
+        "name": "emergency_sos",
+        "arguments": {
+          "reason": "there is a fire"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Play jazz music",
+    "expected": [
+      {
+        "name": "play_music",
+        "arguments": {
+          "query": "jazz"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Take a screenshot",
+    "expected": [
+      {
+        "name": "take_screenshot",
+        "arguments": {}
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Pause the music",
+    "expected": [
+      {
+        "name": "control_music",
+        "arguments": {
+          "action": "pause"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Turn on bluetooth",
+    "expected": [
+      {
+        "name": "toggle_setting",
+        "arguments": {
+          "setting": "bluetooth",
+          "state": "on"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Turn volume up",
+    "expected": [
+      {
+        "name": "adjust_setting",
+        "arguments": {
+          "setting": "volume",
+          "direction": "up"
+        }
+      }
+    ],
+    "group": "single"
+  }
+]

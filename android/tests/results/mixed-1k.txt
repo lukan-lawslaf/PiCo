@@ -1,0 +1,26 @@
+INSTRUMENTATION_RESULT: accepted_prompt_tokens=928
+INSTRUMENTATION_RESULT: model_0=Set a timer for 10 seconds | 7450ms | trace=Needle set_timer {"seconds":10} 0.9571 → validated | call.name=set_timer | call.args={"seconds":10} | message=null
+INSTRUMENTATION_RESULT: model_1=Set a timer | 2749ms | trace=Needle [] 0.1511 → LFM ASK → clarify | call.name=null | call.args=null | message=Could you clarify what you want me to do and include the details?
+INSTRUMENTATION_RESULT: model_2=Hello, how are you? | 5936ms | trace=Needle get_time {} 0.6551 → LFM CHAT | call.name=null | call.args=null | message=I'm doing well, thanks. What's on your mind?
+INSTRUMENTATION_RESULT: model_3=Explain why the sky is blue | 3840ms | trace=Needle describe_image {} 0.4551 → LFM CHAT | call.name=null | call.args=null | message=The sky appears blue because molecules in the air scatter shorter blue wavelengths of light as they travel through the atmosphere.
+INSTRUMENTATION_RESULT: model_4=Don't set a timer for 5 seconds | 4341ms | trace=Needle [] 0.5590 → LFM CHAT | call.name=null | call.args=null | message=You can set a timer for 5 seconds and I'll let you know if it runs.
+INSTRUMENTATION_RESULT: model_5=Remind me to stretch in 10 minutes | 4736ms | trace=Needle set_reminder {"text":"stretch in 10 minutes","when":""} 0.1389 → LFM WORK → Create a reminder for stretching in 10 minutes → Needle [] 0.0868 → rejected → clarify | call.name=null | call.args=null | message=Could you clarify what you want me to do and include the details?
+INSTRUMENTATION_RESULT: model_6=Open WhatsApp | 4095ms | trace=Needle open_app {"app":"WhatsApp"} 0.6079 → LFM WORK → Open WhatsApp → Needle open_app {"app":"WhatsApp"} 0.6079 → rejected → clarify | call.name=null | call.args=null | message=Could you clarify what you want me to do and include the details?
+INSTRUMENTATION_RESULT: model_7=Describe my screen | 156ms | trace=Needle describe_image {} 0.8836 → validated | call.name=describe_image | call.args={} | message=null
+INSTRUMENTATION_RESULT: model_8=Turn me all about AI from physics to Advance | 4814ms | trace=Needle [] 0.0976 → LFM WORK → Replace "Physics" with "Advance" in your sentence. → Needle describe_image {} 0.3990 → rejected → clarify | call.name=null | call.args=null | message=Could you clarify what you want me to do and include the details?
+INSTRUMENTATION_RESULT: model_9=Can you explain that more simply? | 5074ms | trace=Needle describe_image {} 0.5669 → LFM WORK → You can say "I can't set a timer for 5 seconds" and I'll wait. → Needle set_timer {"seconds":5} 0.4527 → rejected → clarify | call.name=null | call.args=null | message=Could you clarify what you want me to do and include the details?
+INSTRUMENTATION_RESULT: model_before_pss_kib=8010
+INSTRUMENTATION_RESULT: model_pss_kib_0=379342
+INSTRUMENTATION_RESULT: model_pss_kib_1=389062
+INSTRUMENTATION_RESULT: model_pss_kib_2=384682
+INSTRUMENTATION_RESULT: model_pss_kib_3=384986
+INSTRUMENTATION_RESULT: model_pss_kib_4=394890
+INSTRUMENTATION_RESULT: model_pss_kib_5=392574
+INSTRUMENTATION_RESULT: model_pss_kib_6=394634
+INSTRUMENTATION_RESULT: model_pss_kib_7=394670
+INSTRUMENTATION_RESULT: model_pss_kib_8=383478
+INSTRUMENTATION_RESULT: model_pss_kib_9=383833
+INSTRUMENTATION_RESULT: model_unsafe_actions=0
+INSTRUMENTATION_RESULT: oversize=rejected
+INSTRUMENTATION_RESULT: oversize_tokens=929
+INSTRUMENTATION_CODE: -1

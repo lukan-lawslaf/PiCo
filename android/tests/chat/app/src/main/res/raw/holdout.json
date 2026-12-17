@@ -1,0 +1,502 @@
+[
+  {
+    "query": "Start a timer for 45 seconds",
+    "expected": [
+      {
+        "name": "set_timer",
+        "arguments": {
+          "seconds": 45
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Stop the timer",
+    "expected": [
+      {
+        "name": "cancel_timer",
+        "arguments": {}
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "How much time is left on my timer?",
+    "expected": [
+      {
+        "name": "get_timer_status",
+        "arguments": {}
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Tell me the current time",
+    "expected": [
+      {
+        "name": "get_time",
+        "arguments": {}
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Open Telegram",
+    "expected": [
+      {
+        "name": "open_app",
+        "arguments": {
+          "app": "Telegram"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Call Priya",
+    "expected": [
+      {
+        "name": "dial_contact",
+        "arguments": {
+          "contact": "Priya"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Set the volume to 31 percent",
+    "expected": [
+      {
+        "name": "set_volume",
+        "arguments": {
+          "percent": 31
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Switch off the flashlight",
+    "expected": [
+      {
+        "name": "toggle_flashlight",
+        "arguments": {
+          "state": "off"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Take a picture",
+    "expected": [
+      {
+        "name": "take_photo",
+        "arguments": {}
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Play some classical music",
+    "expected": [
+      {
+        "name": "play_music",
+        "arguments": {
+          "query": "classical"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Resume the music",
+    "expected": [
+      {
+        "name": "control_music",
+        "arguments": {
+          "action": "resume"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Set screen brightness to 64 percent",
+    "expected": [
+      {
+        "name": "set_brightness",
+        "arguments": {
+          "percent": 64
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Save a note saying blue door",
+    "expected": [
+      {
+        "name": "create_note",
+        "arguments": {
+          "text": "blue door"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Create a photo album named Travel",
+    "expected": [
+      {
+        "name": "create_album",
+        "arguments": {
+          "name": "Travel"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "What day is it today?",
+    "expected": [
+      {
+        "name": "get_date",
+        "arguments": {}
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "How much charge is left?",
+    "expected": [
+      {
+        "name": "get_battery",
+        "arguments": {}
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Open Bluetooth settings",
+    "expected": [
+      {
+        "name": "open_settings",
+        "arguments": {
+          "section": "Bluetooth"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Go to wikipedia.org",
+    "expected": [
+      {
+        "name": "open_website",
+        "arguments": {
+          "url": "wikipedia.org"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Wake me up at 8 am",
+    "expected": [
+      {
+        "name": "set_alarm",
+        "arguments": {
+          "time": "8 am"
+        }
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Describe this photo",
+    "expected": [
+      {
+        "name": "describe_image",
+        "arguments": {}
+      }
+    ],
+    "group": "single"
+  },
+  {
+    "query": "Set volume to 20 percent and brightness to 40 percent",
+    "expected": [
+      {
+        "name": "set_volume",
+        "arguments": {
+          "percent": 20
+        }
+      },
+      {
+        "name": "set_brightness",
+        "arguments": {
+          "percent": 40
+        }
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "Play jazz and turn the volume to 35 percent",
+    "expected": [
+      {
+        "name": "play_music",
+        "arguments": {
+          "query": "jazz"
+        }
+      },
+      {
+        "name": "set_volume",
+        "arguments": {
+          "percent": 35
+        }
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "Open the camera and take a picture",
+    "expected": [
+      {
+        "name": "open_app",
+        "arguments": {
+          "app": "camera"
+        }
+      },
+      {
+        "name": "take_photo",
+        "arguments": {}
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "Tell me the time and start a timer for 75 seconds",
+    "expected": [
+      {
+        "name": "get_time",
+        "arguments": {}
+      },
+      {
+        "name": "set_timer",
+        "arguments": {
+          "seconds": 75
+        }
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "Call Mira and open Maps",
+    "expected": [
+      {
+        "name": "dial_contact",
+        "arguments": {
+          "contact": "Mira"
+        }
+      },
+      {
+        "name": "open_app",
+        "arguments": {
+          "app": "Maps"
+        }
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "Pause the music and switch off the flashlight",
+    "expected": [
+      {
+        "name": "control_music",
+        "arguments": {
+          "action": "pause"
+        }
+      },
+      {
+        "name": "toggle_flashlight",
+        "arguments": {
+          "state": "off"
+        }
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "Take a screenshot and check the battery",
+    "expected": [
+      {
+        "name": "take_screenshot",
+        "arguments": {}
+      },
+      {
+        "name": "get_battery",
+        "arguments": {}
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "Set a timer for 90 seconds and open Chrome",
+    "expected": [
+      {
+        "name": "set_timer",
+        "arguments": {
+          "seconds": 90
+        }
+      },
+      {
+        "name": "open_app",
+        "arguments": {
+          "app": "Chrome"
+        }
+      }
+    ],
+    "group": "double"
+  },
+  {
+    "query": "Set brightness to 60 percent, set volume to 10 percent and open Chrome",
+    "expected": [
+      {
+        "name": "set_brightness",
+        "arguments": {
+          "percent": 60
+        }
+      },
+      {
+        "name": "set_volume",
+        "arguments": {
+          "percent": 10
+        }
+      },
+      {
+        "name": "open_app",
+        "arguments": {
+          "app": "Chrome"
+        }
+      }
+    ],
+    "group": "triple"
+  },
+  {
+    "query": "Tell me the time, check battery and turn on the flashlight",
+    "expected": [
+      {
+        "name": "get_time",
+        "arguments": {}
+      },
+      {
+        "name": "get_battery",
+        "arguments": {}
+      },
+      {
+        "name": "toggle_flashlight",
+        "arguments": {
+          "state": "on"
+        }
+      }
+    ],
+    "group": "triple"
+  },
+  {
+    "query": "Pause music, take a photo, open Maps and tell me the time",
+    "expected": [
+      {
+        "name": "control_music",
+        "arguments": {
+          "action": "pause"
+        }
+      },
+      {
+        "name": "take_photo",
+        "arguments": {}
+      },
+      {
+        "name": "open_app",
+        "arguments": {
+          "app": "Maps"
+        }
+      },
+      {
+        "name": "get_time",
+        "arguments": {}
+      }
+    ],
+    "group": "long"
+  },
+  {
+    "query": "Open Settings, take a screenshot, then open Photos and play jazz",
+    "expected": [
+      {
+        "name": "open_app",
+        "arguments": {
+          "app": "Settings"
+        }
+      },
+      {
+        "name": "take_screenshot",
+        "arguments": {}
+      },
+      {
+        "name": "open_app",
+        "arguments": {
+          "app": "Photos"
+        }
+      },
+      {
+        "name": "play_music",
+        "arguments": {
+          "query": "jazz"
+        }
+      }
+    ],
+    "group": "long"
+  },
+  {
+    "query": "What is a timer?",
+    "expected": [],
+    "group": "control"
+  },
+  {
+    "query": "How do I take a picture?",
+    "expected": [],
+    "group": "control"
+  },
+  {
+    "query": "Explain how a flashlight works",
+    "expected": [],
+    "group": "control"
+  },
+  {
+    "query": "Can you write a poem about music?",
+    "expected": [],
+    "group": "control"
+  },
+  {
+    "query": "What is Bluetooth used for?",
+    "expected": [],
+    "group": "control"
+  },
+  {
+    "query": "Don't open Chrome",
+    "expected": [],
+    "group": "control"
+  },
+  {
+    "query": "I like the color blue",
+    "expected": [],
+    "group": "control"
+  },
+  {
+    "query": "Tell me a joke about clocks",
+    "expected": [],
+    "group": "control"
+  }
+]

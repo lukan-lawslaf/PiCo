@@ -25,18 +25,25 @@ def run(cmd, *args):
     subprocess.run([cmd, *args], check=True)
 
 
-def bundle_lfm(apk):
+def bundle_lfm(apk, english):
     from setup_lfm import SOURCE
-    folder = root.parent / ".models/lfm2.5-350m-int4"
+    from english_bundle import ENGLISH_DIR, ENGLISH_DIGEST, LICENSE_SHA, digest as file_digest
+    folder = ENGLISH_DIR if english else root.parent / ".models/lfm2.5-350m-int4"
+    expected = ENGLISH_DIGEST if english else "80063cddf81c56d6fcc830c44418ed2c9976528fa32c85fb87bd39c924d741f1"
     if not folder.is_dir() or not (SOURCE / "LICENSE").exists():
         raise SystemExit("Run setup_lfm.py first.")
     files = sorted(folder.iterdir(), key=lambda p: p.name)
     digest = hashlib.sha256()
     for path in files:
         digest.update(path.name.encode() + hashlib.sha256(path.read_bytes()).digest())
-    if digest.hexdigest() != "80063cddf81c56d6fcc830c44418ed2c9976528fa32c85fb87bd39c924d741f1":
+    if digest.hexdigest() != expected:
         raise SystemExit("Unexpected Cactus LFM bundle. Check the pinned INT4 download.")
+    if english and file_digest(folder.parent / "LiquidAI-LICENSE") != LICENSE_SHA:
+        raise SystemExit("Unexpected model license")
     with zipfile.ZipFile(apk, "a") as z:
+        z.writestr("assets/lfm-sha256.txt", expected, zipfile.ZIP_DEFLATED)
+        if english:
+            z.write(folder.parent / "LiquidAI-LICENSE", "assets/LiquidAI-LICENSE", zipfile.ZIP_DEFLATED)
         z.write(SOURCE / "LICENSE", "assets/cactus-engine-license.txt", zipfile.ZIP_DEFLATED)
         for path in files:
             name = "assets/lfm/" + path.name
@@ -66,7 +73,7 @@ def check_weights(apk):
                     raise SystemExit(f"Cannot mmap {info.filename} at {raw.tell()+name_len+extra_len} in {apk.name}, extra={extra_len}")
 
 
-def build(lite):
+def build(lite, english=False):
     out.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out) as folder:
         stage = Path(folder)
@@ -77,13 +84,15 @@ def build(lite):
         lib = src / "jniLibs/arm64-v8a/libpico_needle.so"
         model = src / "assets/needle3.cact"
         mirage = src / "assets/mirage.cact"
-        if not lite and not (lib.exists() and model.exists() and mirage.exists()):
+        reverse = lib.with_name("libpico_reverse.so")
+        if not lite and not (lib.exists() and reverse.exists() and model.exists() and mirage.exists()):
             raise SystemExit("Run setup_needle.py first or use --lite for parser-only tests.")
         lfm = lib.with_name("libpico_lfm.so")
         if not lite and not lfm.exists():
             raise SystemExit("Run setup_lfm.py first or use --lite for parser-only tests.")
         run(tools / "aapt2", "compile", "--dir", src / "res", "-o", stage / "res.zip")
         run(tools / "aapt2", "link", "-o", base, "--manifest", src / "AndroidManifest.xml",
+            *(["--replace-version", "--version-name", "0.8-english-copilot"] if english else []),
             "-I", framework, "--java", stage, stage / "res.zip")
         run("javac", "-encoding", "UTF-8", "--release", "8", "-classpath", framework,
             "-d", classes, *sorted((src / "java").rglob("*.java")), *stage.rglob("R.java"))
@@ -100,12 +109,12 @@ def build(lite):
                 apk.write(mirage, "assets/mirage.cact")
                 apk.write(src / "assets/tools.json", "assets/tools.json")
                 apk.write(src / "assets/cactus-license.txt", "assets/cactus-license.txt")
-                for so in (lib, lfm):
+                for so in (lib, reverse, lfm):
                     apk.write(so, "lib/arm64-v8a/" + so.name, zipfile.ZIP_DEFLATED)
         aligned = stage / "aligned.apk"
         run(tools / "zipalign", "-P", "16", "4", base, aligned)
         if not lite:
-            bundle_lfm(aligned)
+            bundle_lfm(aligned, english)
             check_weights(aligned)
         key = root / "debug.keystore"
         if not key.exists():
@@ -120,12 +129,15 @@ def build(lite):
         run(tools / "zipalign", "-c", "-P", "16", "4", apk)
         if not lite:
             check_weights(apk)
-        dest = out / ("Pico-lite.apk" if lite else "Pico.apk")
+        dest = out / ("Pico-lite.apk" if lite else "Pico-English.apk" if english else "Pico.apk")
         shutil.copyfile(apk, dest)
         print(dest, dest.stat().st_size, "bytes")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--lite", action="store_true", help="omit ARM library and model")
-    build(parser.parse_args().lite)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--lite", action="store_true", help="omit ARM library and model")
+    mode.add_argument("--english", action="store_true", help="bundle the verified Pico English INT4 export")
+    args = parser.parse_args()
+    build(args.lite, args.english)

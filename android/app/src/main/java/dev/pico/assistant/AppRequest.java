@@ -25,7 +25,7 @@ final class AppRequest {
     final boolean extraAction;
     private final String key;
 
-    private AppRequest(String name, boolean extraAction) {
+    AppRequest(String name, boolean extraAction) {
         this.name = name;
         this.extraAction = extraAction;
         key = normalize(name);

@@ -1,20 +1,13 @@
 package dev.pico.assistant;
 
-import android.app.Activity;
-import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
 import android.content.Context;
-import android.content.Intent;
 import android.content.res.AssetManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.ImageDecoder;
 import android.net.Uri;
 import android.os.Build;
-import android.os.Handler;
-import android.os.Looper;
-import android.provider.MediaStore;
-import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -22,91 +15,37 @@ import org.json.JSONObject;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
-import java.util.WeakHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /** Selects a photo or screenshot and interprets its pixels with the bundled Mirage model. */
 final class VisionTools {
     private static final int PICK_IMAGE = 12730, PICK_SCREENSHOT = 12731, PICK_TEXT = 12732;
     private static final int MAX_IMAGE_SIDE = 1920;
     private static final String UNAVAILABLE = "Offline image analysis is unavailable in this build.";
-    private static final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private static final Handler ui = new Handler(Looper.getMainLooper());
-    private static final WeakHashMap<MainActivity, Object> pendingResults = new WeakHashMap<>();
-
     private VisionTools() {}
 
-    static void execute(MainActivity activity, String name, JSONObject args) {
-        if (!Needle.isAvailable()) {
-            activity.reply(UNAVAILABLE);
-            return;
-        }
-        int request;
-        switch (name) {
-            case "describe_image": request = PICK_IMAGE; break;
-            case "describe_screen": request = PICK_SCREENSHOT; break;
-            case "extract_text": request = PICK_TEXT; break;
-            default: throw new IllegalArgumentException("Unknown vision tool: " + name);
-        }
-        if (request == PICK_SCREENSHOT) {
-            Toast.makeText(activity, "Choose a screenshot to describe", Toast.LENGTH_SHORT).show();
-        }
-        if (Build.VERSION.SDK_INT >= 33) {
-            try {
-                activity.startActivityForResult(new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*"), request);
-                return;
-            } catch (ActivityNotFoundException unavailable) {
-                // Use the system document picker on devices without a photo picker.
-            }
-        }
+    static String readText(Context context, Uri image) {
+        return analyze(context,image,PICK_TEXT);
+    }
+
+    static String answer(Context context, Uri image, String question) {
+        if (!Needle.isAvailable()) return UNAVAILABLE;
+        String observations=analyze(context,image,PICK_SCREENSHOT);
+        if (observations.startsWith("I couldn't") || observations.startsWith("That image is")
+                || UNAVAILABLE.equals(observations)) return observations;
         try {
-            Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                    .addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("image/*");
-            activity.startActivityForResult(picker, request);
-        } catch (ActivityNotFoundException unavailable) {
-            activity.reply("I couldn't open an image picker.");
+            return new Lfm(context).explain(question,observations);
+        } catch (IOException | JSONException | RuntimeException | LinkageError unavailable) {
+            return "I couldn't generate an explanation. Mirage detected the following.\n"+observations;
         }
-    }
-
-    static boolean onActivityResult(MainActivity activity, int request, int result, Intent data) {
-        if (request < PICK_IMAGE || request > PICK_TEXT) return false;
-        Uri image = data == null ? null : data.getData();
-        if (result != Activity.RESULT_OK || image == null) {
-            activity.reply("No image selected.");
-            return true;
-        }
-
-        Object token = new Object();
-        pendingResults.put(activity, token);
-        Context context = activity.getApplicationContext();
-        WeakReference<MainActivity> owner = new WeakReference<>(activity);
-        worker.execute(() -> {
-            String message = analyze(context, image, request);
-            ui.post(() -> {
-                MainActivity current = owner.get();
-                if (current != null && pendingResults.get(current) == token) {
-                    pendingResults.remove(current);
-                    if (!current.isFinishing() && !current.isDestroyed()) current.reply(message);
-                }
-            });
-        });
-        return true;
-    }
-
-    static void cancel(MainActivity activity) {
-        pendingResults.remove(activity);
     }
 
     private static String analyze(Context context, Uri image, int request) {
         Bitmap bitmap;
         try {
-            bitmap = decode(context.getContentResolver(), image);
+            bitmap = decode(context.getContentResolver(), image, MAX_IMAGE_SIDE);
         } catch (IOException | IllegalArgumentException | SecurityException unreadable) {
             return "I couldn't open that image. Choose another photo or screenshot.";
         }
@@ -141,15 +80,20 @@ final class VisionTools {
         }
     }
 
-    private static Bitmap decode(ContentResolver resolver, Uri image) throws IOException {
+    static Bitmap preview(Context context,Uri uri) {
+        try { return decode(context.getContentResolver(),uri,160); }
+        catch (IOException | RuntimeException e) { return null; }
+    }
+
+    private static Bitmap decode(ContentResolver resolver, Uri image, int limit) throws IOException {
         if (Build.VERSION.SDK_INT >= 28) {
             return ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, image), (decoder, info, source) -> {
                 decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
                 int width = info.getSize().getWidth();
                 int height = info.getSize().getHeight();
                 int longest = Math.max(width, height);
-                if (longest > MAX_IMAGE_SIDE) {
-                    double scale = (double) MAX_IMAGE_SIDE / longest;
+                if (longest > limit) {
+                    double scale = (double) limit / longest;
                     decoder.setTargetSize(Math.max(1, (int) Math.round(width * scale)),
                             Math.max(1, (int) Math.round(height * scale)));
                 }
@@ -162,7 +106,7 @@ final class VisionTools {
         }
         int longest = Math.max(options.outWidth, options.outHeight);
         options.inSampleSize = 1;
-        while (longest > MAX_IMAGE_SIDE) {
+        while (longest > limit) {
             options.inSampleSize *= 2;
             longest = longest / 2 + longest % 2;
         }

@@ -15,10 +15,20 @@ final class Router {
 
     static final class Result {
         final ToolCall call;
+        final ToolCall[] steps;
+        Result(ToolCall[] steps,String trace,boolean review) {
+            this.steps=steps;
+            this.call=steps.length==1?steps[0]:null;
+            this.message=null;
+            this.trace=trace;
+            this.chat=false;
+            this.confirm=review || steps.length>1 || steps[0].args.length()==0;
+        }
         final String message, trace;
         final boolean confirm, chat;
         Result(ToolCall call, String message, String trace, boolean confirm, boolean chat) {
             this.call=call;
+            this.steps=call==null?new ToolCall[0]:new ToolCall[]{call};
             this.message=message;
             this.trace=trace;
             this.confirm=confirm;
@@ -27,66 +37,89 @@ final class Router {
     }
 
     private static String trace(Needle.Prediction p) {
-        return (p.name.isEmpty()?"[]":p.name) + (p.confidence<0?"":String.format(Locale.US," %.2f",p.confidence));
+        return (p.trigger.isEmpty()?"":"[rule match: "+p.trigger+"] ")+
+                (p.calls==null?"[]":p.calls.toString()) +
+                (p.confidence<0?"":String.format(Locale.US," %.4f",p.confidence));
     }
 
-    private static boolean commandLike(String raw) {
-        return ToolCall.clean(raw).toLowerCase(Locale.ROOT).matches(
-                "(?:(?:i need you to|i want to|please|bhai) )?(?:set|start|stop|turn|switch|wake|make|add|create|delete|remove|cancel|enable|disable|send|call|message|remind|open|launch|dial|schedule|put|save|write down|show me my)\\b.*"
-                + "|.*\\b(?:lagao|kholo|karo|countdown|baje utha|yaad dila)\\b.*");
+    private static Result ask(String path) {
+        return new Result(null,"Could you clarify what you want me to do and include the details?",
+                path+" → clarify",false,false);
+    }
+
+    private static Result limit(String path) {
+        return new Result(null,"Please ask for one or two actions at a time. Nothing was run.",
+                path+" → too many actions",false,false);
+    }
+
+    // A second ordering tests sensitivity to tool placement. Only a validated
+    // agreement can use the higher score. Focused calls have just one schema.
+    private Result verify(Needle.Prediction p,String query,String original,String rule,
+                          StringBuilder path,boolean retry,int expectedCount) {
+        path.append("Needle ").append(trace(p));
+        if(p.overLimit) return limit(path.toString());
+        ToolCall[] steps=needle.plan(p,original,rule,0);
+        if(steps==null || (expectedCount>0 && steps.length!=expectedCount)) {
+            path.append(" → validation failed");
+            return null;
+        }
+        double score=p.confidence;
+        if(p.trigger.isEmpty()) {
+            Needle.Prediction other=needle.predict(query,true);
+            path.append(" → reversed ").append(trace(other));
+            if(other.overLimit) return limit(path.toString());
+            if(!Needle.agree(steps,needle.plan(other,original,rule,0))) {
+                path.append(" → disagreement");
+                return null;
+            }
+            score=Math.max(score,other.confidence);
+        }
+        if(score<Needle.THRESHOLD) {
+            path.append(" → below 75%");
+            return null;
+        }
+        return new Result(steps,path+(retry?" → validated retry":" → validated"),retry || !p.safe);
     }
 
     Result route(String raw, Runnable onLfm) {
-        Needle.Prediction first=needle.predict(raw);
-        String path="Needle " + trace(first);
-        ToolCall grounded=ToolCall.evidence(raw);
-        if (grounded!=null && grounded.matches(first))
-            return new Result(grounded,null,path,false,false);
-        if (ToolCall.blocked(ToolCall.clean(raw)) && grounded==null && (commandLike(raw)
-                || !first.name.isEmpty() || raw.matches("(?i).*(timer|alarm|flashlight|volume|contact|message|note).*")))
-            return new Result(null,"I didn’t change anything. Please give one direct instruction.",path,false,false);
-
-        onLfm.run();
-        String rewrite="";
-        try {
-            if (grounded==null && !commandLike(raw)) {
-                String decision=brain.respond(raw,true);
-                if (decision.matches("(?is)^ASK:.*"))
-                    return new Result(null,decision.substring(4).trim(),path+" → LFM clarify",false,false);
-                if (!decision.matches("(?is)^ACTION:.*"))
-                    return new Result(null,decision,path+" → LFM chat",false,true);
-                rewrite=decision.substring(7).trim();
-            } else {
-                rewrite=brain.rewrite(raw,grounded==null?"":grounded.prompt).trim();
+        if(needle==null) {
+            onLfm.run();
+            try {
+                return new Result(null,brain.reply(raw),"Needle off → LFM chat",false,true);
+            } catch(Exception | LinkageError unavailable) {
+                return new Result(null,"Local chat is unavailable.","Needle off → LFM unavailable",false,false);
             }
-            rewrite=rewrite.replaceFirst("(?i)^(command|rewrite|action):\\s*","").replaceAll("^\"|\"$","");
-            path+=" → LFM";
+        }
+        Needle.Prediction first=needle.predict(raw);
+        StringBuilder trace=new StringBuilder();
+        Result direct=verify(first,raw,raw,first.trigger,trace,false,0);
+        if(direct!=null) return direct;
+        String path=trace.toString();
+        boolean veto=first.negated || ToolCall.blocked(raw);
+        boolean batch=first.calls!=null && first.calls.length()>1;
+        onLfm.run();
+        try {
+            Lfm.ContextData context=brain.context(raw);
+            String intent=brain.intent(raw,context);
+            path+=" → LFM "+intent;
+            switch (intent) {
+                case "CHAT":
+                    return new Result(null,brain.reply(raw,context),path,false,true);
+                case "WORK":
+                    if (veto) return ask(path+" → veto");
+                    String rewrite=brain.command(raw,context);
+                    if (rewrite.isEmpty() || rewrite.contains("\n") || rewrite.length()>360)
+                        return ask(path+" → invalid rewrite");
+                    Needle.Prediction second=needle.predict(rewrite);
+                    trace=new StringBuilder(path).append(" → ").append(rewrite).append(" → ");
+                    Result retry=verify(second,rewrite,raw,first.trigger,trace,true,batch?first.calls.length():0);
+                    return retry==null?ask(trace+" → rejected"):retry;
+                case "ASK":
+                default:
+                    return ask(path);
+            }
         } catch (Exception | LinkageError unavailable) {
-            path+=" → LFM unavailable";
-            if (grounded==null) return new Result(null,"I couldn’t generate a local reply.",path,false,false);
+            return ask(path+" → LFM unavailable");
         }
-        if (grounded!=null && grounded.name.isEmpty())
-            return new Result(null,grounded.prompt,path+" → clarify",false,false);
-        if (rewrite.isEmpty() || rewrite.length()>360 || rewrite.contains("\n") || (rewrite.endsWith("?") && !rewrite.matches("(?i)^(?:what|how much time).*"))) {
-            if (grounded==null)
-                return new Result(null,"Please specify one action and its details.",path+" → clarify",false,false);
-            // Untrusted output cannot supply values. Ask about the original action only.
-            return new Result(grounded,null,path+" → confirm",true,false);
-        }
-        Needle.Prediction second=needle.predict(rewrite,grounded==null?"":grounded.name);
-        path+=" → Needle "+trace(second);
-        if (grounded!=null) {
-            // Both model outputs are untrusted. The original user's slots always win.
-            boolean verified=grounded.matches(second);
-            return new Result(grounded,null,path+(verified?"":" → confirm"),!verified,false);
-        }
-        // A paraphrase outside the original grammar requires explicit review.
-        // Never let an inferred recipient, value or time silently execute.
-        ToolCall suggested=ToolCall.evidence(rewrite);
-        if (suggested!=null && suggested.matches(second) && !ToolCall.blocked(raw)
-                && !raw.matches("(?i).*\\b(and then|then|aur|and|or)\\b.*")
-                && suggested.argumentsIn(raw))
-            return new Result(suggested,null,path+" → confirm",true,false);
-        return new Result(null,"I’m unsure. Please give one action with its details.",path+" → clarify",false,false);
     }
 }

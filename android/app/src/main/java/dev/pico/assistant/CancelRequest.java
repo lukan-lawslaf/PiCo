@@ -15,7 +15,7 @@ final class CancelRequest {
     final int seconds;
     final LocalTime time;
 
-    private CancelRequest(Target target, int seconds, LocalTime time) {
+    CancelRequest(Target target, int seconds, LocalTime time) {
         this.target = target;
         this.seconds = seconds;
         this.time = time;

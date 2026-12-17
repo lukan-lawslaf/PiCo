@@ -1,0 +1,5 @@
+INSTRUMENTATION_RESULT: review=Real three-action preview appeared and was canceled
+INSTRUMENTATION_RESULT: trace=Needle [{"name":"set_brightness","arguments":{"percent":35}},{"name":"set_volume","arguments":{"percent":15}},{"name":"set_timer","arguments":{"seconds":60}}] 0.9392 → validated
+INSTRUMENTATION_RESULT: ui=Two read-only results in one reply, queue empty
+INSTRUMENTATION_RESULT: validation=cutoffs, bad second actions, suppression passed
+INSTRUMENTATION_CODE: -1

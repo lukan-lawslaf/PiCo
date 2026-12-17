@@ -1,0 +1,62 @@
+{
+  "base": "LiquidAI/LFM2.5-350M",
+  "revision": "9921cd4d82c0e3986887aa4b376f9446729ef8a3",
+  "accelerator": "Tesla T4",
+  "packages": {
+    "torch": "2.14.1+cu130",
+    "transformers": "5.24.1",
+    "peft": "0.22.0",
+    "accelerate": "1.16.0",
+    "safetensors": "0.8.0"
+  },
+  "parameters": 2998272,
+  "examples": 575,
+  "stages": [
+    {
+      "epochs": 3,
+      "steps": 90
+    },
+    {
+      "epochs": 3,
+      "steps": 123
+    }
+  ],
+  "fresh_baseline": {
+    "confusion": {
+      "CHAT": {
+        "ASK": 2,
+        "invalid": 6,
+        "CHAT": 3,
+        "WORK": 1
+      },
+      "WORK": {
+        "CHAT": 8,
+        "invalid": 4
+      },
+      "ASK": {
+        "CHAT": 10,
+        "invalid": 2
+      }
+    },
+    "rewrite_numbers_correct": 3,
+    "numeric_cases": 4
+  },
+  "fresh_candidate": {
+    "confusion": {
+      "CHAT": {
+        "CHAT": 10,
+        "WORK": 2
+      },
+      "WORK": {
+        "WORK": 12
+      },
+      "ASK": {
+        "ASK": 9,
+        "WORK": 2,
+        "invalid": 1
+      }
+    },
+    "rewrite_numbers_correct": 4,
+    "numeric_cases": 4
+  }
+}

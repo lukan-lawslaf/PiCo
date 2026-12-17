@@ -1,0 +1,78 @@
+{"user": "Set a timer for 60 seconds", "hint": "", "answer": "Set a timer for 60 seconds", "tool": "set_timer"}
+{"user": "Could you start a 5 minute timer?", "hint": "", "answer": "Set a timer for 5 minutes", "tool": "set_timer"}
+{"user": "I need a countdown for 90 seconds", "hint": "", "answer": "Set a timer for 90 seconds", "tool": "set_timer"}
+{"user": "Stop my timer", "hint": "", "answer": "Cancel my timer", "tool": "cancel_timer"}
+{"user": "Please cancel the running timer", "hint": "", "answer": "Cancel the running timer", "tool": "cancel_timer"}
+{"user": "I want the countdown stopped", "hint": "", "answer": "Cancel the countdown timer", "tool": "cancel_timer"}
+{"user": "How much time is left on my timer?", "hint": "Check timer status", "answer": "Check timer status", "tool": "get_timer_status"}
+{"user": "Please check the timer", "hint": "Check timer status", "answer": "Check timer status", "tool": "get_timer_status"}
+{"user": "What is the remaining countdown time?", "hint": "", "answer": "Check timer status", "tool": "get_timer_status"}
+{"user": "Wake me up at 7 AM", "hint": "Set an alarm for 7 AM", "answer": "Set an alarm for 7 AM", "tool": "set_alarm"}
+{"user": "Please set an alarm for 8:30 PM", "hint": "Set an alarm for 8:30 PM", "answer": "Set an alarm for 8:30 PM", "tool": "set_alarm"}
+{"user": "I need an alarm at 6:15 AM", "hint": "", "answer": "Set an alarm for 6:15 AM", "tool": "set_alarm"}
+{"user": "Dismiss my next alarm", "hint": "", "answer": "Dismiss my next alarm", "tool": "dismiss_alarm"}
+{"user": "Please cancel the alarm at 7 AM", "hint": "", "answer": "Dismiss the alarm at 7 AM", "tool": "dismiss_alarm"}
+{"user": "Remove my 8:30 PM alarm", "hint": "", "answer": "Dismiss the alarm at 8:30 PM", "tool": "dismiss_alarm"}
+{"user": "What time is it?", "hint": "What time is it?", "answer": "Tell me the current time", "tool": "get_time"}
+{"user": "Please tell me the time", "hint": "What time is it?", "answer": "Tell me the current time", "tool": "get_time"}
+{"user": "I would like to know the current time", "hint": "", "answer": "Tell me the current time", "tool": "get_time"}
+{"user": "What is today's date?", "hint": "What is today's date?", "answer": "Tell me today's date", "tool": "get_date"}
+{"user": "Tell me the date please", "hint": "What is today's date?", "answer": "Tell me today's date", "tool": "get_date"}
+{"user": "I need to know the date today", "hint": "", "answer": "Tell me today's date", "tool": "get_date"}
+{"user": "Open Maps", "hint": "Open Maps", "answer": "Open Maps", "tool": "open_app"}
+{"user": "Could you launch Spotify?", "hint": "", "answer": "Open Spotify", "tool": "open_app"}
+{"user": "I want to use Calculator", "hint": "", "answer": "Open Calculator", "tool": "open_app"}
+{"user": "Set media volume to 40 percent", "hint": "Set volume to 40 percent", "answer": "Set volume to 40 percent", "tool": "set_volume"}
+{"user": "Please change the volume to 75%", "hint": "Set volume to 75 percent", "answer": "Set volume to 75 percent", "tool": "set_volume"}
+{"user": "I want the music volume at 20 percent", "hint": "", "answer": "Set volume to 20 percent", "tool": "set_volume"}
+{"user": "Turn on the flashlight", "hint": "Flashlight on", "answer": "Turn on the flashlight", "tool": "toggle_flashlight"}
+{"user": "Please switch the torch off", "hint": "Flashlight off", "answer": "Turn off the flashlight", "tool": "toggle_flashlight"}
+{"user": "Toggle the flashlight", "hint": "Flashlight toggle", "answer": "Toggle the flashlight", "tool": "toggle_flashlight"}
+{"user": "Check my battery level", "hint": "Check battery level", "answer": "Check battery level", "tool": "get_battery"}
+{"user": "How much battery is left?", "hint": "Check battery level", "answer": "Check battery level", "tool": "get_battery"}
+{"user": "Please show the battery percentage", "hint": "Check battery level", "answer": "Check battery level", "tool": "get_battery"}
+{"user": "Open settings", "hint": "Open settings", "answer": "Open settings", "tool": "open_settings"}
+{"user": "Could you open Wi-Fi settings?", "hint": "", "answer": "Open Wi-Fi settings", "tool": "open_settings"}
+{"user": "Show Bluetooth settings", "hint": "", "answer": "Open Bluetooth settings", "tool": "open_settings"}
+{"user": "Find contact Maya", "hint": "", "answer": "Find contact Maya", "tool": "find_contact"}
+{"user": "Please look up contact Alex Chen", "hint": "", "answer": "Find contact Alex Chen", "tool": "find_contact"}
+{"user": "Search contacts for Priya Rao", "hint": "", "answer": "Find contact Priya Rao", "tool": "find_contact"}
+{"user": "Draft a message to Sam saying I am on my way.", "hint": "Draft a message to Sam saying I am on my way.", "answer": "Draft a message to Sam saying I am on my way.", "tool": "draft_message"}
+{"user": "Please write a text to Maya saying Meet me at 5!", "hint": "", "answer": "Draft a message to Maya saying Meet me at 5!", "tool": "draft_message"}
+{"user": "Message Alex Chen: The code is AB-42.", "hint": "Draft a message to Alex Chen saying The code is AB-42.", "answer": "Draft a message to Alex Chen saying The code is AB-42.", "tool": "draft_message"}
+{"user": "Open WhatsApp chat with Sam", "hint": "Open WhatsApp chat with Sam", "answer": "Open WhatsApp chat with Sam", "tool": "open_whatsapp_chat"}
+{"user": "Please open WhatsApp for Priya Rao", "hint": "Open WhatsApp chat with Priya Rao", "answer": "Open WhatsApp chat with Priya Rao", "tool": "open_whatsapp_chat"}
+{"user": "Chat with Maya on WhatsApp", "hint": "Open WhatsApp chat with Maya", "answer": "Open WhatsApp chat with Maya", "tool": "open_whatsapp_chat"}
+{"user": "Call Maya", "hint": "", "answer": "Dial Maya", "tool": "dial_contact"}
+{"user": "Please dial Alex Chen", "hint": "", "answer": "Dial Alex Chen", "tool": "dial_contact"}
+{"user": "Phone Priya Rao", "hint": "", "answer": "Dial Priya Rao", "tool": "dial_contact"}
+{"user": "Create a note: Buy oat milk.", "hint": "Create a note: Buy oat milk.", "answer": "Create a note: Buy oat milk.", "tool": "create_note"}
+{"user": "Please note down Project name: Blue Sky", "hint": "Create a note: Project name: Blue Sky", "answer": "Create a note: Project name: Blue Sky", "tool": "create_note"}
+{"user": "Save a note that The meeting starts at 3 PM.", "hint": "Create a note: The meeting starts at 3 PM.", "answer": "Create a note: The meeting starts at 3 PM.", "tool": "create_note"}
+{"user": "Search my notes for gardening", "hint": "", "answer": "Search notes for gardening", "tool": "search_notes"}
+{"user": "Please find notes about Project Blue", "hint": "", "answer": "Search notes for Project Blue", "tool": "search_notes"}
+{"user": "Find notes containing budget 2026", "hint": "", "answer": "Search notes for budget 2026", "tool": "search_notes"}
+{"user": "Remind me to stretch in 10 minutes", "hint": "", "answer": "Set a reminder to stretch in 10 minutes", "tool": "set_reminder"}
+{"user": "Please set a reminder to water plants tomorrow at 9 AM", "hint": "", "answer": "Set a reminder to water plants tomorrow at 9 AM", "tool": "set_reminder"}
+{"user": "Remind me at 6 PM to call Maya", "hint": "", "answer": "Set a reminder to call Maya at 6 PM", "tool": "set_reminder"}
+{"user": "Create an event for Team lunch tomorrow at 1 PM", "hint": "", "answer": "Create an event for Team lunch tomorrow at 1 PM", "tool": "create_event"}
+{"user": "Please add a calendar event called Workshop at 3 PM", "hint": "", "answer": "Create an event for Workshop at 3 PM", "tool": "create_event"}
+{"user": "Set an event for Dentist today at 4 PM", "hint": "", "answer": "Create an event for Dentist today at 4 PM", "tool": "create_event"}
+{"user": "Describe this photo", "hint": "Describe the image", "answer": "Describe the image", "tool": "describe_image"}
+{"user": "Could you analyze the picture?", "hint": "Describe the image", "answer": "Describe the image", "tool": "describe_image"}
+{"user": "Explain the image please", "hint": "Describe the image", "answer": "Describe the image", "tool": "describe_image"}
+{"user": "Describe my screen", "hint": "Describe my screen", "answer": "Describe my screen", "tool": "describe_screen"}
+{"user": "What is on the screenshot?", "hint": "Describe my screen", "answer": "Describe my screen", "tool": "describe_screen"}
+{"user": "Please explain this screen", "hint": "Describe my screen", "answer": "Describe my screen", "tool": "describe_screen"}
+{"user": "Read text from the image", "hint": "Extract text from an image", "answer": "Extract text from the image", "tool": "extract_text"}
+{"user": "Please copy the text in this photo", "hint": "Extract text from an image", "answer": "Extract text from the image", "tool": "extract_text"}
+{"user": "Extract the text from the screenshot", "hint": "Extract text from an image", "answer": "Extract text from the image", "tool": "extract_text"}
+{"user": "Remember that my favorite color is teal.", "hint": "Remember my favorite color is teal.", "answer": "Remember my favorite color is teal.", "tool": "remember"}
+{"user": "Please remember my preferred unit is Celsius", "hint": "Remember my preferred unit is Celsius", "answer": "Remember my preferred unit is Celsius", "tool": "remember"}
+{"user": "Remember that I prefer morning meetings.", "hint": "Remember I prefer morning meetings.", "answer": "Remember I prefer morning meetings.", "tool": "remember"}
+{"user": "Recall my favorite color", "hint": "", "answer": "Recall my favorite color", "tool": "recall"}
+{"user": "What do you remember about my preferred unit?", "hint": "", "answer": "Recall my preferred unit", "tool": "recall"}
+{"user": "Please recall my meeting preference", "hint": "", "answer": "Recall my meeting preference", "tool": "recall"}
+{"user": "Forget my favorite color", "hint": "", "answer": "Forget my favorite color", "tool": "forget"}
+{"user": "Please forget my preferred unit", "hint": "", "answer": "Forget my preferred unit", "tool": "forget"}
+{"user": "Remove the memory about my meeting preference", "hint": "", "answer": "Forget my meeting preference", "tool": "forget"}

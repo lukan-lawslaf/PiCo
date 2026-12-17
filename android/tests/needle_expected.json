@@ -1,0 +1,223 @@
+[
+  {
+    "query": "Set a timer for 10 seconds",
+    "expected": {
+      "name": "set_timer",
+      "arguments": {
+        "seconds": 10
+      }
+    }
+  },
+  {
+    "query": "Cancel my timer",
+    "expected": {
+      "name": "cancel_timer",
+      "arguments": {}
+    }
+  },
+  {
+    "query": "Timer status",
+    "expected": {
+      "name": "get_timer_status",
+      "arguments": {}
+    }
+  },
+  {
+    "query": "Set an alarm for 7 AM",
+    "expected": {
+      "name": "set_alarm",
+      "arguments": {
+        "time": "7 AM"
+      }
+    }
+  },
+  {
+    "query": "Cancel my 7:30 PM alarm",
+    "expected": {
+      "name": "dismiss_alarm",
+      "arguments": {
+        "time": "7:30 PM"
+      }
+    }
+  },
+  {
+    "query": "What time is it?",
+    "expected": {
+      "name": "get_time",
+      "arguments": {}
+    }
+  },
+  {
+    "query": "What is today's date?",
+    "expected": {
+      "name": "get_date",
+      "arguments": {}
+    }
+  },
+  {
+    "query": "Open WhatsApp",
+    "expected": {
+      "name": "open_app",
+      "arguments": {
+        "app": "WhatsApp"
+      }
+    }
+  },
+  {
+    "query": "Set volume to 42 percent",
+    "expected": {
+      "name": "set_volume",
+      "arguments": {
+        "percent": 42
+      }
+    }
+  },
+  {
+    "query": "Turn on the flashlight",
+    "expected": {
+      "name": "toggle_flashlight",
+      "arguments": {
+        "state": "on"
+      }
+    }
+  },
+  {
+    "query": "Check battery level",
+    "expected": {
+      "name": "get_battery",
+      "arguments": {}
+    }
+  },
+  {
+    "query": "Open Wi-Fi settings",
+    "expected": {
+      "name": "open_settings",
+      "arguments": {
+        "section": "Wi-Fi"
+      }
+    }
+  },
+  {
+    "query": "Find contact Sam",
+    "expected": {
+      "name": "find_contact",
+      "arguments": {
+        "contact": "Sam"
+      }
+    }
+  },
+  {
+    "query": "Draft a message to Sam saying hello",
+    "expected": {
+      "name": "draft_message",
+      "arguments": {
+        "contact": "Sam",
+        "text": "hello"
+      }
+    }
+  },
+  {
+    "query": "Open WhatsApp chat with Sam",
+    "expected": {
+      "name": "open_whatsapp_chat",
+      "arguments": {
+        "contact": "Sam"
+      }
+    }
+  },
+  {
+    "query": "Dial Sam",
+    "expected": {
+      "name": "dial_contact",
+      "arguments": {
+        "contact": "Sam"
+      }
+    }
+  },
+  {
+    "query": "Create a note: red bag",
+    "expected": {
+      "name": "create_note",
+      "arguments": {
+        "text": "red bag"
+      }
+    }
+  },
+  {
+    "query": "Search notes for bag",
+    "expected": {
+      "name": "search_notes",
+      "arguments": {
+        "query": "bag"
+      }
+    }
+  },
+  {
+    "query": "Remind me to stretch in 10 minutes",
+    "expected": {
+      "name": "set_reminder",
+      "arguments": {
+        "text": "stretch",
+        "when": "in 10 minutes"
+      }
+    }
+  },
+  {
+    "query": "Create a calendar event for dentist tomorrow at 7 pm",
+    "expected": {
+      "name": "create_event",
+      "arguments": {
+        "text": "dentist",
+        "when": "tomorrow at 7 pm"
+      }
+    }
+  },
+  {
+    "query": "Describe this image",
+    "expected": {
+      "name": "describe_image",
+      "arguments": {}
+    }
+  },
+  {
+    "query": "Describe my screen",
+    "expected": {
+      "name": "describe_screen",
+      "arguments": {}
+    }
+  },
+  {
+    "query": "Extract text from an image",
+    "expected": {
+      "name": "extract_text",
+      "arguments": {}
+    }
+  },
+  {
+    "query": "Remember my name is Nakul",
+    "expected": {
+      "name": "remember",
+      "arguments": {
+        "text": "my name is Nakul"
+      }
+    }
+  },
+  {
+    "query": "Recall name",
+    "expected": {
+      "name": "recall",
+      "arguments": {
+        "query": "name"
+      }
+    }
+  },
+  {
+    "query": "Forget name",
+    "expected": {
+      "name": "forget",
+      "arguments": {
+        "query": "name"
+      }
+    }
+  }
+]

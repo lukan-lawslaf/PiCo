@@ -1,0 +1,2 @@
+# Preserve the byte-for-byte dataset hashes recorded by the Colab evaluation.
+training/**/*.jsonl text eol=lf

@@ -8,6 +8,7 @@ import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.*;
+import android.net.Uri;
 import android.text.*;
 import android.view.*;
 import android.view.inputmethod.*;
@@ -26,25 +27,51 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ArrayList<String> history = new ArrayList<>();
     private LinearLayout root, controls, composer, shortcuts, copy;
-    private TextView heading, note, caption, cancel, offline;
+    private TextView heading, note, caption, liveButton, cancel, offline;
     private Icon speaker, action, sendButton;
     private Scene scene;
     private EditText input;
-    private boolean editing;
+    private boolean editing, analyzing;
+    private static final int GALLERY=12730, CAMERA=12731;
+    private Uri capture, photo;
+    private String pendingQuestion;
+    private boolean pendingOcr;
+    private LinearLayout attachment;
+    private ImageView preview;
     private int total;
     private Dialog log;
+    private TextView nextAction;
+    private AlertDialog planReview;
+    private ToolCall[] pendingSteps;
+    private String batchRequest;
+    private int stepIndex;
+    private StringBuilder combined;
     private SpeechIO speech;
+    private LiveVoice liveVoice;
+    private static final int LIVE_MIC_PERMISSION = 411;
     private boolean sound, listening, checkingMic, busy, resumed;
     private String lastRoute = "";
     private long deadline;
     private final Runnable tick = this::refreshTimer;
     private final Runnable releaseChat = () -> model.execute(Lfm::release);
     private Lfm chat;
+    private String activeToolRequest;
     private boolean generating, chatReply;
+    private boolean needleEnabled;
+    private static final String NEEDLE_PREF="needle_enabled";
+    private View photoShortcut;
+    private CloudSettings provider;
+    private CloudClient online;
+    private boolean onlineTurn;
+    private static final int SAVE_PDF=12732;
+    private String pdfBody;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        provider=new CloudSettings(this);
         speech = new SpeechIO(this, this);
+        liveVoice = new LiveVoice(ui,speech,this::canUseLiveVoice,this::submitTextRequest,this::toast,this::showStatus);
+        needleEnabled=getPreferences(0).getBoolean(NEEDLE_PREF,true);
         sound = getPreferences(0).getBoolean("sound", true);
         root = box(false);
         root.setFocusableInTouchMode(true);
@@ -64,10 +91,16 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
         buildStage();
         buildDock();
         buildComposer();
+        if(getPreferences(0).contains("accent")) tintAccent(getPreferences(0).getInt("accent",GOLD));
         setContentView(root);
         root.requestFocus();
         if (state != null) {
 
+            capture=state.getParcelable("capture");
+            pdfBody=state.getString("pdfBody");
+            pendingQuestion=state.getString("photoQuestion");
+            pendingOcr=state.getBoolean("photoOcr");
+            attach(state.getParcelable("photo"));
             chatReply = state.getBoolean("chatReply");
             ArrayList<String> saved = state.getStringArrayList("chat");
             if (saved != null) for (String msg : saved) append(msg.substring(1), msg.startsWith("U"));
@@ -185,12 +218,15 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
         button(speaker,surface(0x50262b4c,26,0x23494977),"Voice replies",() -> {
             sound=!sound;
             getPreferences(0).edit().putBoolean("sound",sound).apply();
-            if(!sound)speech.stopSpeaking();
+            if(!sound && !liveVoice.stop())speech.stopSpeaking();
             updateSpeaker();
             toast(sound ? "Voice replies on" : "Voice replies off");
         });
         updateSpeaker();
         bar.addView(speaker,dp(48),dp(48));
+        Icon gear=new Icon(this,"settings",INK,21);
+        button(gear,surface(0,24,0),"Settings",this::openSettings);
+        bar.addView(gear,dp(48),dp(48));
         stage.addView(bar,MATCH,WRAP);
         heading=label("",36,INK,true);
         heading.setGravity(Gravity.CENTER);
@@ -236,9 +272,9 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
             detail="Checking offline English";
         } else if(listening){
             title="Listening…";
-            detail="Tap stop when you’re done";
+            detail=liveVoice.isActive()?"Speak when you’re ready":"Tap stop when you’re done";
         } else if(busy) {
-            title=generating ? "Thinking…" : "One moment…";
+            title=analyzing ? "Looking…" : generating ? "Thinking…" : "One moment…";
             detail="";
         } else if(deadline>0) {
             int s=remaining();
@@ -285,24 +321,59 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
                 reader.animate().alpha(1).setStartDelay(115).setDuration(240).start();
             }
         }
-        offline.setText("Offline");
+        offline.setText(provider.enabled ? "Online mode" : needleEnabled?"Offline":"Chat only");
+        offline.setContentDescription(provider.enabled?"Online mode, "+provider.model:
+                needleEnabled?"Offline, Needle on":"Offline, LFM chat only");
+        for(int i=0;i<shortcuts.getChildCount();i++) {
+            View shortcut=shortcuts.getChildAt(i);
+            shortcut.setVisibility((needleEnabled && (!provider.enabled || provider.tools)) || shortcut==photoShortcut?View.VISIBLE:View.GONE);
+        }
         scene.state(listening,busy,deadline>0 ? Math.min(1,remaining()/(float)Math.max(1,total)) : -1);
         shortcuts.setVisibility(editing || deadline>0 || listening || busy ? View.GONE : View.VISIBLE);
         cancel.setVisibility(!editing && deadline>0 && !listening ? View.VISIBLE : View.GONE);
-        boolean activeMic = listening || checkingMic;
+        boolean live = liveVoice.isActive();
+        boolean activeMic = listening || checkingMic || live;
         updateCaption();
         action.setIcon(activeMic ? "stop":"mic");
-        action.setContentDescription(activeMic ? "Stop listening" : "Speak");
-        action.setEnabled(!busy);
-        action.setAlpha(busy?.5f:1f);
+        action.setContentDescription(live ? "Stop live voice" : activeMic ? "Stop listening" : "Speak");
+        action.setEnabled(live || !busy);
+        action.setAlpha(action.isEnabled()?1f:.5f);
     }
 
     private void updateCaption() {
         if (caption == null) return;
-        caption.setText(listening || checkingMic ? "Tap to stop" : busy ? "Working…" : "Tap to talk");
+        boolean live=liveVoice.isActive();
+        String status=live ? (listening ? "Listening…" : checkingMic ? "Checking microphone…" : liveVoice.status())
+                : listening || checkingMic ? "Tap to stop" : busy ? "Working…" : "Tap to talk";
+        if (!status.contentEquals(caption.getText())) caption.setText(status);
+        String command=live ? "Stop live" : "Live voice";
+        if (!command.contentEquals(liveButton.getText())) liveButton.setText(command);
+        liveButton.setContentDescription(live ? "Stop live voice" : "Start live voice");
+        liveButton.setEnabled(live || (!busy && !listening && !checkingMic));
+        liveButton.setAlpha(liveButton.isEnabled()?1f:.5f);
+    }
+
+    void applyAccent(int color) {
+        getPreferences(0).edit().putInt("accent",color).apply();
+        tintAccent(color);
+    }
+
+    private void tintAccent(int color) {
+        // Keep the dark mic glyph legible over deep colors.
+        int tint=Color.luminance(color)<0.32f ? Color.rgb(110+Color.red(color)*145/255,
+                110+Color.green(color)*145/255,110+Color.blue(color)*145/255) : color;
+        android.content.res.ColorStateList list=android.content.res.ColorStateList.valueOf(tint);
+        action.setBackgroundTintList(list);
+        sendButton.setBackgroundTintList(list);
+        ((TextView)shortcuts.getChildAt(0)).setTextColor(tint);
     }
 
     private void buildDock() {
+        nextAction=label("",15,GOLD,true);
+        nextAction.setGravity(Gravity.CENTER);
+        nextAction.setVisibility(View.GONE);
+        button(nextAction,surface(SURFACE,22,STROKE),"Review remaining actions",this::reviewSteps);
+        root.addView(nextAction,MATCH,dp(48));
         HorizontalScrollView shelf = new HorizontalScrollView(this);
         shelf.setHorizontalScrollBarEnabled(false);
         shelf.setFillViewport(true);
@@ -312,15 +383,22 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
         shelf.addView(shortcuts,WRAP,WRAP);
         TextView tools=label("✦  Tools",14,GOLD,true);
         tools.setPadding(dp(13),0,dp(13),0);
-        button(tools,surface(0xff211f30,24,0xff4b4137),"Explore 26 tools",this::openTools);
+        button(tools,surface(0xff211f30,24,0xff4b4137),"Explore tested commands",this::openTools);
         shortcuts.addView(tools,WRAP,dp(48));
+        Icon photoKey=new Icon(this,"camera",0xff9edfff,23);
+        photoShortcut=photoKey;
+        button(photoKey,surface(0xff14162a,24,0xff292b44),"Add a photo",()->choosePhoto(null));
+        shortcuts.addView(new Space(this),dp(7),1);
+        shortcuts.addView(photoKey,dp(48),dp(48));
         shortcut("timer","10s","Set a timer for 10 seconds",GOLD);
-        shortcut("alarm","7 AM","Set an alarm for 7 AM",0xffffa49e);
-        shortcut("clock","Time","What time is it?",0xff86ddfc);
+
         root.addView(shelf,MATCH,WRAP);
         cancel=label("Cancel timer",16,INK,true);
         cancel.setGravity(Gravity.CENTER);
-        button(cancel,surface(SURFACE,26,STROKE),"Cancel timer",this::cancelTimer);
+        button(cancel,surface(SURFACE,26,STROKE),"Cancel timer",()->{
+            liveVoice.stop();
+            cancelTimer();
+        });
         LinearLayout.LayoutParams cancelLp=new LinearLayout.LayoutParams(dp(156),dp(48));
         cancelLp.gravity=Gravity.CENTER_HORIZONTAL;
         root.addView(cancel,cancelLp);
@@ -341,7 +419,7 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
                 new int[]{0xffffe78f,0xffffcf4d});
         gold.setCornerRadius(dp(45));
         button(action,gold,"Speak",()->{
-            if(!busy) speech.toggleListening();
+            if(!liveVoice.stop() && !busy) speech.toggleListening();
         });
         halo.addView(action,new FrameLayout.LayoutParams(dp(74),dp(74),Gravity.CENTER));
         row.addView(halo,dp(88),dp(88));
@@ -350,10 +428,18 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
         button(historyKey,surface(0xff16182e,32,0xff2d2f48),"Conversation history",this::openHistory);
         row.addView(historyKey,dp(54),dp(54));
         controls.addView(row,MATCH,WRAP);
+        LinearLayout voiceControls=box(true);
+        voiceControls.setGravity(Gravity.CENTER);
         caption=label("Tap to talk",13,0xffacafcd,false);
         caption.setGravity(Gravity.CENTER);
-        caption.setPadding(0,dp(8),0,0);
-        controls.addView(caption);
+        caption.setPadding(dp(10),0,dp(10),0);
+        voiceControls.addView(caption,WRAP,dp(48));
+        liveButton=label("Live voice",13,GOLD,true);
+        liveButton.setGravity(Gravity.CENTER);
+        liveButton.setPadding(dp(12),0,dp(12),0);
+        button(liveButton,surface(SURFACE,24,STROKE),"Start live voice",this::toggleLiveVoice);
+        voiceControls.addView(liveButton,WRAP,dp(48));
+        controls.addView(voiceControls,MATCH,WRAP);
         root.addView(controls,MATCH,WRAP);
     }
 
@@ -369,6 +455,21 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
     }
 
     private void buildComposer() {
+        attachment=box(true);
+        attachment.setPadding(dp(24),dp(4),dp(16),dp(4));
+        preview=new ImageView(this);
+        preview.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        preview.setBackground(surface(SURFACE,10,STROKE));
+        preview.setClipToOutline(true);
+        attachment.addView(preview,dp(48),dp(48));
+        TextView attached=label("Photo attached",15,INK,true);
+        attached.setPadding(dp(12),0,0,0);
+        attachment.addView(attached,new LinearLayout.LayoutParams(0,WRAP,1));
+        Icon remove=new Icon(this,"close",MUTED,19);
+        button(remove,surface(SURFACE,24,STROKE),"Remove photo",()->attach(null));
+        attachment.addView(remove,dp(48),dp(48));
+        attachment.setVisibility(View.GONE);
+        root.addView(attachment,MATCH,WRAP);
         composer=box(true);
         composer.setBackground(surface(SURFACE,31,STROKE));
         composer.setPadding(dp(4),dp(6),dp(6),dp(6));
@@ -387,10 +488,13 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
         input.setSingleLine();
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         input.setImeOptions(EditorInfo.IME_ACTION_SEND);
-        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(280)});
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(provider.enabled?4000:280)});
         input.setBackground(null);
         input.setPadding(0,0,dp(8),0);
         composer.addView(input,new LinearLayout.LayoutParams(0,dp(50),1));
+        Icon camera=new Icon(this,"camera",MUTED,22);
+        button(camera,surface(0,24,0),"Add or replace photo",()->choosePhoto(null));
+        composer.addView(camera,dp(48),dp(48));
         sendButton=new Icon(this,"send",Valley.NIGHT,24);
         button(sendButton,surface(GOLD,26,0),"Send",this::send);
         composer.addView(sendButton,dp(48),dp(48));
@@ -413,7 +517,7 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
     }
     private void edit(String value,boolean showKeyboard) {
         if(busy)return;
-        speech.stopListening();
+        if(!liveVoice.stop())speech.stopListening();
         editing=true;
         controls.setVisibility(View.GONE);
         composer.setVisibility(View.VISIBLE);
@@ -425,6 +529,7 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
         }
     }
     private void closeEditor() {
+        attach(null);
         editing=false;
         draft("");
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(input.getWindowToken(),0);
@@ -434,16 +539,38 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
         showStatus();
     }
     private void updateSend(){
-        sendButton.setEnabled(!command().isEmpty() && !busy);
+        sendButton.setEnabled((photo!=null || !command().isEmpty()) && !busy);
         sendButton.setAlpha(sendButton.isEnabled()?1f:.45f);
     }
     @Override public void onBackPressed() {
+        if(liveVoice.stop())return;
         if(editing)closeEditor();
         else if(listening || checkingMic)speech.stopListening();
         else super.onBackPressed();
     }
+    private boolean canUseLiveVoice() {
+        return resumed && hasWindowFocus() && sound && !editing && !busy && !isFinishing();
+    }
+
+    private void toggleLiveVoice() {
+        if (liveVoice.stop() || busy || editing || !resumed || !hasWindowFocus()) return;
+        if (!sound) {
+            toast("Turn on voice replies to use live voice.");
+            return;
+        }
+        if (!SpeechIO.hasOnDeviceRecognition(this)) {
+            toast("Live voice needs an on-device speech recognizer.");
+            return;
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},LIVE_MIC_PERMISSION);
+            return;
+        }
+        liveVoice.start();
+    }
+
     @Override public void onTranscript(String value) {
-        if(!editing)edit(value,false);
+        if(!liveVoice.acceptTranscript(value) && !editing)edit(value,false);
     }
     @Override public void onCheckingMic(boolean active) {
         checkingMic=active;
@@ -455,23 +582,311 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
     }
     @Override public void onVolume(float rms) { scene.audio(rms); }
     @Override public void onSpeaking(boolean active) { scene.speaking(active); }
+    @Override public void onPlaybackComplete() { liveVoice.onPlaybackComplete(); }
+    @Override public void onNoSpeech(String error) {
+        if(!liveVoice.retryAfterSilence())onSpeechError(error);
+    }
     @Override public void onSpeechError(String error) {
+        boolean wasLive=liveVoice.stop();
         toast(error);
-        if(!editing && !busy && error.contains("keyboard"))edit("",true);
+        if(!wasLive && !editing && !busy && error.contains("keyboard"))edit("",true);
     }
     private void toast(String message) { Toast.makeText(this,message,Toast.LENGTH_LONG).show(); }
 
+    private LinearLayout sheet(String title) {
+        if(!liveVoice.stop())speech.stopListening();
+        log=new Dialog(this);
+        log.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        scene.active(false);
+        log.setOnDismissListener(dialog -> scene.active(resumed));
+        LinearLayout panel=box(false), head=box(true);
+        panel.setBackground(surface(0xff111226,26,STROKE));
+        panel.setPadding(dp(20),dp(14),dp(20),dp(24));
+        head.addView(label(title,23,INK,true),new LinearLayout.LayoutParams(0,WRAP,1));
+        Icon close=new Icon(this,"close",INK,20);
+        button(close,surface(SURFACE,28,0),"Close",log::dismiss);
+        head.addView(close,dp(48),dp(48));
+        panel.addView(head,MATCH,WRAP);
+        space(panel,12);
+        ScrollView scroll=new ScrollView(this);
+        scroll.addView(panel,MATCH,WRAP);
+        log.setContentView(scroll);
+        Window window=log.getWindow();
+        window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        window.setGravity(Gravity.BOTTOM);
+        log.show();
+        window.setLayout(Math.min(dp(540),root.getWidth()),WRAP);
+        return panel;
+    }
+
+    private Switch setting(LinearLayout panel,String name,boolean checked) {
+        Switch confirm=new Switch(this);
+        confirm.setText(name);
+        confirm.setTextColor(INK);
+        confirm.setTextSize(17);
+        confirm.setSwitchPadding(dp(12));
+        confirm.setPadding(dp(16),dp(12),dp(16),dp(12));
+        confirm.setMinHeight(dp(60));
+        confirm.setBackground(surface(SURFACE,18,STROKE));
+        confirm.setChecked(checked);
+        panel.addView(confirm,MATCH,WRAP);
+        return confirm;
+    }
+
+    private void openSettings() {
+        LinearLayout panel=sheet("Settings");
+        TextView cloud=label(provider.enabled?"Online mode   ·   On     ›":"Online mode   ·   Off     ›",17,GOLD,true);
+        cloud.setGravity(Gravity.CENTER);
+        button(cloud,surface(SURFACE,18,STROKE),"Configure online mode",()->{log.dismiss();openProvider();});
+        cloud.setEnabled(!busy);
+        panel.addView(cloud,MATCH,dp(56));
+        space(panel,10);
+        panel.addView(label(provider.enabled?provider.model:"Optional cloud chat and tools. Offline by default.",15,MUTED,false));
+        space(panel,18);
+        Switch mode=setting(panel,"Device actions · Needle offline",needleEnabled);
+        mode.setEnabled(!busy);
+        space(panel,10);
+        panel.addView(label(busy ? "Finish the current request before changing modes." :
+                "Turn off for chat only in both modes. Photo attachments always stay on this phone.",15,MUTED,false));
+        space(panel,20);
+        Switch confirm=setting(panel,"Review uncertain actions",getPreferences(0).getBoolean("confirm",true));
+        confirm.setEnabled(needleEnabled);
+        confirm.setOnCheckedChangeListener((v,on)->getPreferences(0).edit().putBoolean("confirm",on).apply());
+        mode.setOnCheckedChangeListener((v,on)->{
+            needleEnabled=on;
+            online=null;
+            getPreferences(0).edit().putBoolean(NEEDLE_PREF,on).apply();
+            if(!on) clearSteps();
+            confirm.setEnabled(on);
+            showStatus();
+        });
+        space(panel,10);
+        panel.addView(label("Review local retries, recovered low scores and actions without arguments. Online actions and pairs always require review. Two actions maximum.",15,MUTED,false));
+    }
+
+    private EditText providerField(LinearLayout panel,String name,String value,boolean secret) {
+        space(panel,12);
+        panel.addView(label(name,14,MUTED,true));
+        EditText field=new EditText(this);
+        field.setSingleLine();
+        field.setTextColor(INK);
+        field.setHintTextColor(MUTED);
+        field.setTextSize(15);
+        field.setMinHeight(dp(48));
+        field.setInputType(InputType.TYPE_CLASS_TEXT | (secret?InputType.TYPE_TEXT_VARIATION_PASSWORD:InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS));
+        field.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING|EditorInfo.IME_ACTION_NEXT);
+        field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        field.setSaveEnabled(false);
+        field.setText(value);
+        field.setSelection(0);
+        panel.addView(field,MATCH,WRAP);
+        return field;
+    }
+
+    private void openProvider() {
+        LinearLayout panel=sheet("Online mode");
+        Dialog dialog=log;
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        Switch enable=setting(panel,"Use when connected",provider.enabled);
+        space(panel,10);
+        panel.addView(label("Sends typed or spoken text and up to four recent online chat turns to your provider. Keep personal data out of free models. Providers may log requests or charge fees. Offline requests stay local.",14,MUTED,false));
+        EditText base=providerField(panel,"HTTPS API base · OpenAI compatible",provider.base,false);
+        EditText modelId=providerField(panel,"Chat model ID",provider.model,false);
+        EditText token=providerField(panel,"API key · encrypted on this device","",true);
+        token.setHint(provider.saved?"Saved · leave blank to keep":"Paste your provider key");
+        space(panel,10);
+        Switch tools=setting(panel,"Allow tool proposals",provider.tools);
+        space(panel,8);
+        Switch review=setting(panel,"Double-check with Decider",provider.review);
+        review.setEnabled(tools.isChecked());
+        tools.setOnCheckedChangeListener((v,on)->review.setEnabled(on));
+        space(panel,10);
+        panel.addView(label("Tools need Device actions and a compatible model. Decider sends the request and proposed action to Perplexity via OpenRouter for a second check. Every online action needs your approval.",14,MUTED,false));
+        space(panel,16);
+        TextView save=label("Save settings",16,Valley.NIGHT,true);
+        save.setGravity(Gravity.CENTER);
+        button(save,surface(GOLD,26,0),"Save online settings",()->{
+            String url=base.getText().toString().trim(),id=modelId.getText().toString().trim();
+            String key=token.getText().toString().trim();
+            boolean on=enable.isChecked(),actions=tools.isChecked(),check=review.isChecked();
+            if(!on && !provider.saved && key.isEmpty()) { dialog.dismiss();return; }
+            if(on && command().length()>0) {
+                toast("Close the current draft before enabling online mode.");
+                return;
+            }
+            try { CloudSettings.validBase(url); }
+            catch(IllegalArgumentException invalid) { toast("Enter a valid HTTPS API base.");return; }
+            saveProvider(dialog,()->provider.save(url,id,key,on,actions,check));
+        });
+        panel.addView(save,MATCH,dp(50));
+        if(provider.saved) {
+            TextView remove=label("Remove saved key",15,MUTED,true);
+            remove.setGravity(Gravity.CENTER);
+            button(remove,surface(0,22,0),"Remove saved key",()->saveProvider(dialog,provider::clear));
+            panel.addView(remove,MATCH,dp(48));
+        }
+    }
+
+    private interface ProviderEdit { void run() throws Exception; }
+    private void saveProvider(Dialog dialog,ProviderEdit edit) {
+        if(busy) return;
+        busy=true;
+        dialog.setCancelable(false);
+        model.execute(()->{
+            String problem=null;
+            try { edit.run(); }
+            catch(IllegalArgumentException invalid) { problem=invalid.getMessage(); }
+            catch(Exception failed) { problem="Couldn’t save provider settings. Check Android Keystore."; }
+            String error=problem;
+            ui.post(()->{
+                if(isDestroyed() || isFinishing()) return;
+                busy=false;
+                dialog.setCancelable(true);
+                if(error!=null) { toast(error);showStatus();return; }
+                provider=new CloudSettings(this);
+                input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(provider.enabled?4000:280)});
+                online=null;
+                clearSteps();
+                showStatus();
+                dialog.dismiss();
+                toast(provider.enabled?"Online mode enabled":"Offline mode enabled");
+            });
+        });
+    }
+
+    private void exportPdf(String title,String content) {
+        if(busy || !resumed || content==null || content.trim().isEmpty()) return;
+        liveVoice.stop();
+        pdfBody=content;
+        try { startActivityForResult(PdfExport.createDocumentIntent(title),SAVE_PDF); }
+        catch(RuntimeException unavailable) { pdfBody=null;reply("No document picker is available."); }
+    }
+
+    private void writePdf(Uri destination) {
+        String content=pdfBody;
+        pdfBody=null;
+        if(destination==null || content==null || getPackageName().concat(".capture").equals(destination.getAuthority())) {
+            reply("PDF export canceled.");
+            return;
+        }
+        busy=true;
+        showStatus();
+        model.execute(()->{
+            boolean written=false;
+            try { PdfExport.write(getContentResolver(),destination,content);written=true; }
+            catch(java.io.IOException | RuntimeException failed) { /* Report failure below. */ }
+            boolean success=written;
+            ui.post(()->{
+                if(isFinishing() || isDestroyed()) return;
+                busy=false;
+                reply(success?"PDF saved.":"Couldn’t save the PDF. Choose another location.");
+            });
+        });
+    }
+
+    private void choosePhoto(String question) {
+        if (busy || listening || checkingMic) return;
+        LinearLayout panel=sheet("Add a photo");
+        panel.addView(label("Ask about a photo or leave the question blank for a description.",15,MUTED,false));
+        String[] labels={"Camera","Gallery"};
+        for (int i=0;i<2;i++) {
+            boolean camera=i==0;
+            LinearLayout row=box(true);
+            row.setPadding(dp(16),0,dp(16),0);
+            row.addView(new Icon(this,camera?"camera":"gallery",GOLD,24),dp(28),dp(48));
+            TextView name=label(labels[i],17,INK,true);
+            name.setPadding(dp(12),0,0,0);
+            row.addView(name);
+            button(row,surface(SURFACE,18,STROKE),labels[i],()->{
+                log.dismiss();
+                launchPhoto(camera,question);
+            });
+            space(panel,10);
+            panel.addView(row,MATCH,dp(58));
+        }
+    }
+
+    private void launchPhoto(boolean camera,String question) {
+        pendingQuestion=question;
+        try {
+            if (camera) {
+                capture=PhotoCapture.create(this);
+                startActivityForResult(PhotoCapture.intent(capture),CAMERA);
+                return;
+            }
+            if (Build.VERSION.SDK_INT>=33) {
+                try {
+                    startActivityForResult(new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES)
+                            .setType("image/*"),GALLERY);
+                    return;
+                } catch (ActivityNotFoundException ignored) { /* Fall back to documents. */ }
+            }
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),GALLERY);
+        } catch (java.io.IOException | RuntimeException unavailable) {
+            PhotoCapture.discard(this,capture);
+            capture=null;
+            pendingQuestion=null;
+            toast(camera?"Couldn’t open the camera. Try Gallery.":"Couldn’t open the gallery.");
+        }
+    }
+
+    private void attach(Uri uri) {
+        if (photo!=null && !photo.equals(uri)) PhotoCapture.discard(this,photo);
+        photo=uri;
+        preview.setImageDrawable(null);
+        attachment.setVisibility(uri==null ? View.GONE : View.VISIBLE);
+        input.setHint(uri==null ? "Message Pico" : "Ask about this photo");
+        updateSend();
+        if (uri==null) return;
+        Context app=getApplicationContext();
+        model.execute(()->{
+            Bitmap thumb=VisionTools.preview(app,uri);
+            ui.post(()->{
+                if (!isDestroyed() && uri.equals(photo)) preview.setImageBitmap(thumb);
+            });
+        });
+    }
+
+    private void analyzePhoto(Uri image,String question,boolean ocr) {
+        busy=generating=true;
+        analyzing=true;
+        speech.stopSpeaking();
+        ui.removeCallbacks(releaseChat);
+        showStatus();
+        Context app=getApplicationContext();
+        model.execute(()->{
+            String answer;
+            try { answer=ocr ? VisionTools.readText(app,image) : VisionTools.answer(app,image,question); }
+            catch (RuntimeException | LinkageError e) { answer="I couldn’t analyze this photo."; }
+            finally { PhotoCapture.discard(app,image); }
+            String response=answer;
+            ui.post(()->{
+                if (isDestroyed() || isFinishing()) return;
+                analyzing=busy=generating=false;
+                lastRoute=ocr?"Mirage OCR":"Mirage → LFM image answer";
+                if (resumed) ui.postDelayed(releaseChat,60000);
+                reply(response,true);
+            });
+        });
+    }
+
     private void openTools() {
         if (busy || listening) return;
+        liveVoice.stop();
         String[][] examples={
-            {"Time","Set a timer for 10 seconds","Cancel my timer","Timer status","Set an alarm for 7 AM",
-                "Cancel my 7:30 PM alarm","What time is it?","What is today's date?"},
-            {"Device","Open WhatsApp","Set volume to 42 percent","Turn on the flashlight","Check battery level","Open Wi-Fi settings"},
-            {"Communication","Find contact Sam","Draft a message to Sam saying hello","Open WhatsApp chat with Sam","Dial Sam"},
-            {"Productivity","Create a note: red bag","Search notes for bag","Remind me to stretch in 10 minutes",
-                "Create a calendar event for dentist tomorrow at 7 pm"},
-            {"Vision  ·  Choose a photo or screenshot","Describe this image","Describe my screen","Extract text from an image"},
-            {"Memory  ·  Saved on this phone","Remember my name is Nakul","Recall name","Forget name"}
+            {"Time","Set a timer for 10 seconds","Stop the timer","Timer status","What time is it?","What is today's date?"},
+            {"Device","Open WhatsApp app","Set volume to 42 percent","Turn on the flashlight","Check battery level",
+                    "Set brightness to 50 percent","Set the accent color to blue","Open Bluetooth settings"},
+            {"Calls and messages","Draft a message to Sam saying hello","Call Kunal"},
+            {"Photos","Take a photo","Create an album called Weekend","Move beach photos into the Summer album"},
+            {"Notes","Create a note: red bag","Search notes for bag"},
+            {"Two actions  ·  Review together","Check battery, then tell me the time",
+                    "Set brightness to 50 percent, then set volume to 42 percent",
+                    "Set volume to 42 percent, then open WhatsApp",
+                    "Create a note saying red bag, then search notes for bag",
+                    "Set volume to 25 percent and set a timer for 30 seconds"}
         };
         log=new Dialog(this);
         log.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -481,12 +896,12 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
         panel.setBackground(surface(0xff111226,26,STROKE));
         panel.setPadding(dp(20),dp(14),dp(20),dp(18));
         LinearLayout head=box(true);
-        head.addView(label("Pico tools",23,INK,true),new LinearLayout.LayoutParams(0,WRAP,1));
+        head.addView(label("Tested commands",23,INK,true),new LinearLayout.LayoutParams(0,WRAP,1));
         Icon close=new Icon(this,"close",INK,20);
         button(close,surface(SURFACE,28,0),"Close",log::dismiss);
         head.addView(close,dp(48),dp(48));
         panel.addView(head,MATCH,WRAP);
-        panel.addView(label("Tap an example to edit it before sending.",15,MUTED,false));
+        panel.addView(label("Try one or two actions. Tap an example to edit it.",15,MUTED,false));
         space(panel,10);
         ScrollView scroll=new ScrollView(this);
         LinearLayout rows=box(false);
@@ -515,7 +930,8 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
     }
 
     private void openHistory() {
-        speech.stopListening();
+        if (busy) return;
+        if(!liveVoice.stop())speech.stopListening();
         log=new Dialog(this);
         scene.active(false);
         log.setOnDismissListener(dialog -> scene.active(resumed));
@@ -575,11 +991,25 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
         }
         panel.addView(sc,new LinearLayout.LayoutParams(MATCH,0,1));
         if(!history.isEmpty() && !busy) {
+            for(int i=history.size()-1;i>=0;i--) {
+                String turn=history.get(i);
+                if(!turn.startsWith("P")) continue;
+                TextView pdf=label("Save latest reply as PDF",15,GOLD,true);
+                pdf.setGravity(Gravity.CENTER);
+                button(pdf,surface(SURFACE,24,STROKE),"Save latest reply as PDF",()->{
+                    log.dismiss();
+                    exportPdf("Pico response",turn.substring(1));
+                });
+                space(panel,8);
+                panel.addView(pdf,MATCH,dp(48));
+                break;
+            }
             TextView clear=label("Clear activity",15,INK,true);
             clear.setGravity(Gravity.CENTER);
             button(clear,surface(SURFACE,24,STROKE),"Clear activity",()->{
-                VisionTools.cancel(this);
+
                 history.clear();
+                online=null;
                 lastRoute="";
                 chatReply=false;
                 chat=null;
@@ -607,28 +1037,82 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
     private void append(String text,boolean user) {
         history.add((user?"U":"P")+text);
         if(history.size()>60)history.remove(0);
+        int chars=0;
+        for(String event:history) chars+=event.length();
+        while(chars>100000 && history.size()>1) chars-=history.remove(0).length();
     }
     boolean isActive() { return resumed; }
     void reply(String text) {
         reply(text, false);
     }
     private void reply(String text, boolean fromChat) {
+        if(combined!=null) {
+            if(combined.length()>0) combined.append("\n");
+            combined.append(text);
+            return;
+        }
+        if (activeToolRequest!=null && chat!=null && !fromChat)
+            chat.rememberTurn(activeToolRequest,text);
+        activeToolRequest=null;
         chatReply=fromChat;
         append(text,false);
         showStatus();
-        if(sound && resumed)speech.speak(text);
+        if(!liveVoice.playReply(text) && sound && resumed)speech.speak(text);
     }
     private void send() {
-        if (busy || command().isEmpty()) return;
+        if (busy || (command().isEmpty() && photo==null)) return;
+        clearSteps();
+        activeToolRequest=null;
+        if (photo!=null) {
+            Uri selected=photo;
+            photo=null; // Worker owns the file until analysis is complete.
+            String question=command().isEmpty()?"Describe this photo.":command();
+            closeEditor();
+            append("Photo · "+question,true);
+            analyzePhoto(selected,question,false);
+            return;
+        }
         speech.stopListening();
         speech.stopSpeaking();
         String text = command();
         closeEditor();
+        submitTextRequest(text);
+    }
+
+    private void submitTextRequest(String text) {
+        if(busy || text.trim().isEmpty()) { liveVoice.stop();return; }
+        clearSteps();
+        activeToolRequest=null;
         append(text,true);
-        VisionTools.cancel(this);
+        final boolean live=liveVoice.isActive();
+        onlineTurn=provider.enabled && CloudSettings.connected(this);
+        if(onlineTurn) {
+            if(online==null) online=new CloudClient(this,provider.base,provider.model,
+                    needleEnabled && provider.tools,provider.review);
+            CloudClient client=online;
+            CloudSettings config=provider;
+            busy=generating=true;
+            showStatus();
+            model.execute(()->{
+                Router.Result result;
+                try { result=client.route(text,config.key(),live); }
+                catch(Exception unavailable) {
+                    result=new Router.Result(null,"Couldn’t unlock the API key. Save it again in Settings.",
+                            "Keystore unavailable",false,false);
+                }
+                Router.Result decision=result;
+                ui.post(()->completeTurn(text,decision,live));
+            });
+            return;
+        }
+        if(provider.enabled) {
+            online=null;
+            toast("No connection. Using offline Pico for this request.");
+        }
+
         ui.removeCallbacks(releaseChat);
         if (chat==null) chat=new Lfm(this);
-        Router router=new Router(new Needle(this),chat);
+        Router router=new Router(needleEnabled && (!provider.enabled || provider.tools)?new Needle(this):null,chat);
         busy=true;
         generating=false;
         showStatus();
@@ -644,40 +1128,136 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
                 result=new Router.Result(null,"I couldn’t verify that request. Please try again.","Routing failed",false,false);
             }
             Router.Result decision=result;
-            ui.post(() -> finishRouting(text,decision));
+            ui.post(() -> completeTurn(text,decision,live));
         });
+    }
+
+    private void completeTurn(String text,Router.Result result,boolean live) {
+        if(isDestroyed() || isFinishing()) return;
+        if(live && !liveVoice.isActive()) {
+            busy=generating=false;
+            online=null;
+            lastRoute="Live stopped · result discarded";
+            showStatus();
+            return;
+        }
+        if(!result.chat) liveVoice.stop();
+        finishRouting(text,result);
     }
 
     private void finishRouting(String text, Router.Result result) {
         if (isDestroyed() || isFinishing()) return;
         busy=generating=false;
-        lastRoute=result.trace;
+        lastRoute=(provider.enabled && !onlineTurn?"No connection → local → ":"")+result.trace;
         showStatus();
         if (resumed) ui.postDelayed(releaseChat,60000);
-        if (result.call==null) {
+        if (result.steps.length==0) {
             reply(result.message,result.chat);
+        } else if (!needleEnabled || result.steps.length>Needle.MAX_ACTIONS) {
+            reply("No actions were run.");
         } else if (!resumed) {
             reply("Pico was in the background. Please repeat the request.");
-        } else if (result.confirm) {
+        } else if (result.steps.length>1) {
+            pendingSteps=result.steps;
+            batchRequest=text;
+            stepIndex=0;
+            reviewSteps();
+        } else if (onlineTurn || (result.confirm && needsReview(text,result.call))) {
+            boolean pdf="create_pdf".equals(result.call.name);
             reply("Please confirm this action.");
-            new AlertDialog.Builder(this).setTitle("Did I understand correctly?")
-                .setMessage(result.call.prompt)
-                .setPositiveButton("Continue",(dialog,which)->execute(text,result.call))
-                .setNegativeButton("Cancel",(dialog,which)->reply("Canceled."))
-                .setOnCancelListener(dialog->reply("Canceled.")).show();
+            planReview=new AlertDialog.Builder(this).setTitle(pdf?"Review PDF":onlineTurn?"Review online action":"Did I understand correctly?")
+                .setMessage(pdf?result.call.args.optString("title")+"\n\n"+result.call.args.optString("text"):result.call.prompt)
+                .setPositiveButton(pdf?"Choose location":"Continue",(dialog,which)->execute(text,result.call))
+                .setNegativeButton("Cancel",(dialog,which)->cancelReview())
+                .setOnCancelListener(dialog->cancelReview()).show();
+            planReview.setOnDismissListener(dialog->planReview=null);
         } else execute(text,result.call);
     }
 
+    private void cancelReview() {
+        clearSteps();
+        lastRoute+=" → canceled";
+        reply("Canceled.");
+    }
+
+    private void clearSteps() {
+        pendingSteps=null;
+        batchRequest=null;
+        nextAction.setVisibility(View.GONE);
+    }
+
+    private void reviewSteps() {
+        if(pendingSteps==null || !resumed || busy || listening || editing) return;
+        if(planReview!=null && planReview.isShowing()) return;
+        StringBuilder preview=new StringBuilder();
+        for(int i=stepIndex;i<pendingSteps.length;i++) {
+            ToolCall step=pendingSteps[i];
+            preview.append(i+1).append(". ").append(step.name.replace('_',' '));
+            for(java.util.Iterator<String> keys=step.args.keys();keys.hasNext();) {
+                String key=keys.next();
+                preview.append("\n    ").append(key.replace('_',' ')).append("  ·  ").append(step.args.optString(key));
+            }
+            preview.append("\n\n");
+        }
+        planReview=new AlertDialog.Builder(this).setTitle("Review actions")
+            .setMessage(preview+"After an app or permission opens, return to Pico to continue. A new request clears remaining steps.")
+            .setPositiveButton("Continue",(d,w)->runSteps())
+            .setNegativeButton("Cancel",(d,w)->cancelReview())
+            .setOnCancelListener(d->cancelReview()).show();
+        planReview.setOnDismissListener(d->planReview=null);
+    }
+
+    private void runSteps() {
+        if(!needleEnabled || !resumed || isFinishing() || isDestroyed() || pendingSteps==null || pendingSteps.length>Needle.MAX_ACTIONS) return;
+        // Only actions that return their result inline may run back to back.
+        // Never launch a second picker, dialog or activity over the first.
+        nextAction.setVisibility(View.GONE);
+        combined=new StringBuilder();
+        while(stepIndex<pendingSteps.length) {
+            ToolCall step=pendingSteps[stepIndex];
+            switch(step.name) {
+                case "get_time": case "get_date": case "get_battery": case "get_timer_status":
+                case "set_volume": case "set_theme": case "set_brightness":
+                    stepIndex++;
+                    execute(batchRequest,step);
+                    continue;
+            }
+            break;
+        }
+        String results=combined.toString();
+        combined=null;
+        if(!results.isEmpty()) reply(results);
+        if(stepIndex<pendingSteps.length) execute(batchRequest,pendingSteps[stepIndex++]);
+        if(stepIndex==pendingSteps.length) clearSteps();
+        else {
+            nextAction.setText("Review next  ·  "+(stepIndex+1)+" of "+pendingSteps.length);
+            nextAction.setVisibility(View.VISIBLE);
+        }
+    }
+
+    void galleryReply(String message) {
+        if("Canceled.".equals(message)) clearSteps();
+        reply(message);
+    }
+
+    private boolean needsReview(String original,ToolCall call) {
+        if (getPreferences(0).getBoolean("confirm",true)) return true;
+        return !call.argumentsIn(original) || ToolCall.blocked(original);
+    }
+
     private void execute(String original, ToolCall call) {
-        if (!resumed || isFinishing() || isDestroyed()) return;
+        if (!needleEnabled || !resumed || isFinishing() || isDestroyed()) return;
+        activeToolRequest=onlineTurn?null:original;
+        if(onlineTurn) lastRoute+=" → dispatched "+call.name;
         try {
             switch (call.name) {
+                case "create_pdf":
+                    exportPdf(call.args.getString("title"),call.args.getString("title")+"\n\n"+call.args.getString("text"));
+                    break;
                 case "set_timer": startTimer(call.args.getInt("seconds")); break;
                 case "cancel_timer":
                     CancelRequest removal=CancelRequest.parse(original);
-                    if (removal==null || removal.target!=CancelRequest.Target.TIMER)
-                        reply("Please say “cancel timer”.");
-                    else if (deadline>0 && removal.seconds>0 && removal.seconds!=total)
+                    if (deadline>0 && removal!=null && removal.seconds>0 && removal.seconds!=total)
                         reply("Your timer was set for "+duration(total)+". Say “cancel timer” to stop it.");
                     else cancelTimer();
                     break;
@@ -688,16 +1268,16 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
                     reply(DeviceActions.openAlarm(this,CancelRequest.alarmTime(call.args.getString("time"))));
                     break;
                 case "dismiss_alarm":
-                    CancelRequest alarm=CancelRequest.parse(original);
-                    if (alarm==null || (alarm.target!=CancelRequest.Target.ALARM && alarm.target!=CancelRequest.Target.NEXT_ALARM))
-                        reply("Which alarm should Clock dismiss?");
-                    else reply(DeviceActions.dismissAlarm(this,alarm));
+                    String time=call.args.optString("time","");
+                    boolean next="next".equalsIgnoreCase(time);
+                    CancelRequest alarm=new CancelRequest(next?CancelRequest.Target.NEXT_ALARM:CancelRequest.Target.ALARM,
+                            0,time.isEmpty() || next ? null : CancelRequest.alarmTime(time));
+                    reply(DeviceActions.dismissAlarm(this,alarm));
                     break;
                 case "get_time": reply(DeviceActions.time(this)); break;
                 case "get_date": reply(DeviceActions.date()); break;
                 case "open_app":
-                    AppRequest app=AppRequest.parse(original);
-                    if (app==null) app=AppRequest.parse("Open "+call.args.getString("app"));
+                    AppRequest app=new AppRequest(call.args.getString("app"),false);
                     reply(DeviceActions.openApp(this,app)); break;
                 case "open_settings":
                     if ("alarms".equals(call.args.optString("section"))) {
@@ -710,9 +1290,44 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
                 case "create_note": case "search_notes": case "set_reminder": case "create_event":
                 case "remember": case "recall": case "forget":
                     StorageTools.execute(this,call.name,call.args); break;
+                case "create_album": case "move_photos": case "delete_photos":
+                case "search_documents": case "take_screenshot": {
+                    String result=GalleryActions.run(this,call);
+                    if(result!=null) reply(result);
+                    break;
+                }
+                case "set_theme": case "set_brightness": case "adjust_setting": case "toggle_setting":
+                case "open_website": case "play_music": case "control_music": {
+                    String result=ExtraControls.run(this,call);
+                    if(result!=null) reply(result);
+                    break;
+                }
+                case "send_message":
+                    PhoneTools.execute(this,"draft_message",new org.json.JSONObject()
+                        .put("contact",call.args.getString("recipient")).put("text",call.args.getString("text")));
+                    break;
+                case "speak":
+                    reply(sound?call.args.getString("text"):"Voice replies are muted. Turn on the speaker to read aloud.");
+                    break;
+                case "emergency_sos":
+                    new AlertDialog.Builder(this).setTitle("Open your dialer?")
+                        .setMessage("Pico cannot contact emergency services. Dial the local emergency number yourself.")
+                        .setNegativeButton("Cancel",null)
+                        .setPositiveButton("Open dialer",(dialog,which)->{
+                            try { startActivity(new Intent(Intent.ACTION_DIAL)); }
+                            catch(RuntimeException unavailable) { reply("Dialer unavailable. No call was made."); }
+                        }).show();
+                    break;
+                case "take_photo": reply(DeviceActions.takePhoto(this)); break;
                 case "describe_image": case "describe_screen": case "extract_text":
+                    activeToolRequest=null; // Never replay OCR or photo data into routing.
                     releaseChat.run();
-                    VisionTools.execute(this,call.name,call.args); break;
+                    if ("describe_screen".equals(call.name)) { pendingOcr=false; launchPhoto(false,original); }
+                    else {
+                        pendingOcr="extract_text".equals(call.name);
+                        choosePhoto(original);
+                    }
+                    break;
                 default: reply("Unknown action.");
             }
         } catch (RuntimeException | org.json.JSONException error) {
@@ -771,7 +1386,7 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
     void timerFinished() {
         deadline = 0;
         refreshTimer();
-        speech.stopListening();
+        if(!liveVoice.stop())speech.stopListening();
         scene.cheer();
         if(log!=null) log.dismiss();
         reply("Time’s up! Your timer has finished.");
@@ -781,12 +1396,36 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
         PhoneTools.onRequestPermissionsResult(this,code,grants);
         StorageTools.onRequestPermissionsResult(this,code,grants);
         speech.onRequestPermissionsResult(code,grants);
+        if (code==LIVE_MIC_PERMISSION) {
+            toast(grants.length>0 && grants[0]==PackageManager.PERMISSION_GRANTED
+                    ? "Tap Live voice to start."
+                    : "Allow microphone access in Android settings to use live voice.");
+        }
         if (code==102 && (grants.length==0 || grants[0]!=PackageManager.PERMISSION_GRANTED))
             toast("Keep Pico open to get timer alerts.");
     }
     @Override protected void onActivityResult(int code,int result,Intent data) {
         super.onActivityResult(code,result,data);
-        VisionTools.onActivityResult(this,code,result,data);
+        if(code==SAVE_PDF) {
+            writePdf(result==RESULT_OK && data!=null?data.getData():null);
+            return;
+        }
+        if(GalleryActions.result(this,code,result,data)) return;
+        if (code!=CAMERA && code!=GALLERY) return;
+        Uri selected=code==CAMERA ? capture : data==null ? null : data.getData();
+        String question=pendingQuestion;
+        capture=null;
+        pendingQuestion=null;
+        if (result!=RESULT_OK || selected==null || !"content".equals(selected.getScheme())) {
+            if (code==CAMERA) PhotoCapture.discard(this,selected);
+            if (question!=null) reply("No image selected.");
+            return;
+        }
+        if (question!=null) analyzePhoto(selected,question,pendingOcr);
+        else {
+            attach(selected);
+            edit(command(),true);
+        }
     }
     @Override protected void onResume() {
         super.onResume();
@@ -801,11 +1440,15 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
     }
     @Override protected void onPause() {
         resumed = false;
+        if(!liveVoice.stop())speech.stopListening();
         scene.active(false);
         if (TimerAlarm.visible == this) TimerAlarm.visible = null;
         ui.removeCallbacks(tick);
-        speech.stopListening();
         super.onPause();
+    }
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus && liveVoice!=null) liveVoice.stop();
     }
     @Override public void onTrimMemory(int level) {
         super.onTrimMemory(level);
@@ -820,14 +1463,25 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
         super.onSaveInstanceState(state);
         state.putStringArrayList("chat",new ArrayList<>(history));
 
+        state.putParcelable("capture",capture);
+        state.putString("pdfBody",pdfBody);
+        state.putParcelable("photo",photo);
+        state.putString("photoQuestion",pendingQuestion);
+        state.putBoolean("photoOcr",pendingOcr);
         state.putBoolean("chatReply",chatReply);
         state.putBoolean("editing",editing);
         state.putString("draft",input.getText().toString());
     }
     @Override protected void onDestroy() {
+        if(planReview!=null) planReview.dismiss();
         if(log!=null)log.dismiss();
-        VisionTools.cancel(this);
+
+        if (isFinishing()) {
+            PhotoCapture.discard(this,photo);
+            PhotoCapture.discard(this,capture);
+        }
         PhoneTools.onDestroy(this);
+        liveVoice.stop();
         speech.close();
         ui.removeCallbacksAndMessages(null);
         super.onDestroy();

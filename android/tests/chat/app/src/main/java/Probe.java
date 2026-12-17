@@ -17,9 +17,38 @@ import java.lang.reflect.Field;
 import java.util.concurrent.atomic.AtomicReference;
 
 public class Probe extends Instrumentation {
-    private boolean cancellation, routes, reading;
+    private boolean rawNeedle, compare, contextCheck, sweep, rules;
+    private int sweepStart;
+    private boolean modes;
+    private Bundle checks;
+    private boolean compact, reverse, multi, baseline, mixed, holdout, planCheck;
+    private String variant;
+    private boolean cancellation, routes, reading, upgrade, controls, english, model;
     @Override public void onCreate(Bundle args) {
+        checks=args==null?new Bundle():args;
+        multi=args!=null && "multi".equals(args.getString("suite"));
+        modes=args!=null && "modes".equals(args.getString("suite"));
+        planCheck=args!=null && "plan".equals(args.getString("suite"));
+        mixed=args!=null && "mixed".equals(args.getString("suite"));
+        holdout=args!=null && "holdout".equals(args.getString("suite"));
+        if (multi || mixed || holdout) {
+            compact="yes".equals(args.getString("compact"));
+            reverse="yes".equals(args.getString("reverse"));
+            baseline="yes".equals(args.getString("baseline"));
+            sweepStart=Integer.parseInt(args.getString("start","0"));
+        }
+        rawNeedle = args != null && "needle".equals(args.getString("suite"));
+        sweep = args != null && "sweep".equals(args.getString("suite"));
+        if (args!=null && "trial".equals(args.getString("suite"))) variant=args.getString("variant","A");
+        if (sweep) sweepStart = Integer.parseInt(args.getString("start","0"));
+        compare = args != null && "compare".equals(args.getString("suite"));
+        rules = args != null && "rules".equals(args.getString("suite"));
+        contextCheck = args != null && "context".equals(args.getString("suite"));
+        model = args != null && "model".equals(args.getString("suite"));
+        english = args != null && "english".equals(args.getString("suite"));
         reading = args != null && "reading".equals(args.getString("suite"));
+        upgrade = args != null && "upgrade".equals(args.getString("suite"));
+        controls = args != null && "controls".equals(args.getString("suite"));
         routes = args != null && "routes".equals(args.getString("suite"));
         cancellation = args != null && "cancel".equals(args.getString("suite"));
         start();
@@ -86,10 +115,10 @@ public class Probe extends Instrumentation {
         ActivityMonitor monitor = addMonitor(new IntentFilter(AlarmClock.ACTION_DISMISS_ALARM), null, true);
         try {
             Class<?> toolClass=c.getClassLoader().loadClass("dev.pico.assistant.ToolCall");
-            Method evidence=toolClass.getDeclaredMethod("evidence",String.class);
             Method execute=a.getClass().getDeclaredMethod("execute",String.class,toolClass);
-            evidence.setAccessible(true);
             execute.setAccessible(true);
+            Object alarmCall=RouteCheck.call(toolClass,"dismiss_alarm",new org.json.JSONObject().put("time","19:30"));
+            Object cancelCall=RouteCheck.call(toolClass,"cancel_timer",new org.json.JSONObject());
             TextView note = (TextView)field(a, "note").get(a);
             Field sound = field(a, "sound");
             Field deadline = field(a, "deadline");
@@ -101,7 +130,7 @@ public class Probe extends Instrumentation {
             runOnMainSync(() -> {
                 try {
                     sound.setBoolean(a, false);
-                    execute.invoke(a,"Cancel my 7:30 PM alarm",evidence.invoke(null,"Cancel my 7:30 PM alarm"));
+                    execute.invoke(a,"Cancel my 7:30 PM alarm",alarmCall);
                     if (monitor.getHits() != 1 || !note.getText().toString().contains("Asked Clock"))
                         throw new AssertionError("Alarm handoff missing");
                     result.putString("alarm", note.getText().toString() + " (intercepted)");
@@ -119,9 +148,9 @@ public class Probe extends Instrumentation {
                     long end = deadline.getLong(a);
                     if (end == 0) throw new AssertionError("Timer not started");
                     try {
-                        execute.invoke(a,"Remove my 10 second timer",evidence.invoke(null,"Remove my 10 second timer"));
+                        execute.invoke(a,"Remove my 10 second timer",cancelCall);
                         if (deadline.getLong(a) != end) throw new AssertionError("Wrong timer canceled");
-                        execute.invoke(a,"Remove my timer",evidence.invoke(null,"Remove my timer"));
+                        execute.invoke(a,"Remove my timer",cancelCall);
                         if (deadline.getLong(a) != 0 || c.getSharedPreferences("timer", 0).contains("end"))
                             throw new AssertionError("Timer still active");
                         result.putString("timer", "Mismatch preserved, then canceled and cleared");
@@ -141,6 +170,83 @@ public class Probe extends Instrumentation {
         Bundle result = new Bundle();
         try {
             Context c = getTargetContext();
+            if ("cloudusb".equals(checks.getString("suite"))) {
+                CloudUsb.run(this,result,checks);
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
+            if ("cloudpdf".equals(checks.getString("suite"))) {
+                CloudCheck.pdf(this,result);
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
+            if ("copilot".equals(checks.getString("suite"))) {
+                CloudCheck.run(this,result);
+                PdfCheck.run(this,result);
+                LiveCheck.run(this,result);
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
+            if(modes) {
+                ModeCheck.run(this,result);
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
+            if(planCheck) {
+                PlanCheck.run(this,result);
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
+            if(multi || mixed || holdout) {
+                MultiCheck.run(this,baseline,sweepStart,holdout?"holdout":mixed?"mixed":"multi",reverse,compact);
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
+            if (variant!=null) {
+                ThresholdCheck.trial(c,this,variant);
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
+            if (sweep) {
+                ThresholdCheck.run(c, this, sweepStart);
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
+            if (rawNeedle) {
+                NeedleOnly.run(c, result);
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
+            if (contextCheck) {
+                ModelCheck.context(c, result);
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
+            if (compare || rules) {
+                ModelCheck.compare(c, result, rules);
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
+            if (model) {
+                ModelCheck.run(c, result);
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
+            if (english) {
+                EnglishCheck.run(c, result);
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
+            if (controls) {
+                ControlsCheck.run(this, result);
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
+            if (upgrade) {
+                UpgradeCheck.run(c, result);
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
             if (reading) {
                 new ReadingCheck(this,result).run();
                 finish(Activity.RESULT_OK,result);

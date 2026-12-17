@@ -58,6 +58,28 @@ final class StorageDb extends SQLiteOpenHelper {
         return entries;
     }
 
+    /** Rank saved facts by overlap with the current request. Never read notes or contacts. */
+    List<String> relevantMemory(String request) {
+        java.util.Set<String> terms=new java.util.LinkedHashSet<>();
+        for (String token:searchable(request).split("[^\\p{L}\\p{N}]+")) {
+            if (token.length()>=4) terms.add(token);
+            if (terms.size()==12) break;
+        }
+        List<String> facts=new ArrayList<>();
+        if (terms.isEmpty()) return facts;
+        String score=String.join("+",java.util.Collections.nCopies(terms.size(),
+                "(instr(' ' || search_text || ' ', ' ' || ? || ' ')>0)"));
+        String sql="SELECT text, "+score+" AS relevance FROM entries WHERE kind="+MEMORY+
+                " AND relevance>0 ORDER BY relevance DESC,id DESC LIMIT 2";
+        try (Cursor rows=getReadableDatabase().rawQuery(sql,terms.toArray(new String[0]))) {
+            while (rows.moveToNext()) {
+                String fact=rows.getString(0);
+                if (fact.length()<=280) facts.add(fact);
+            }
+        }
+        return facts;
+    }
+
     boolean deleteMemory(long id) {
         return getWritableDatabase().delete("entries", "id = ? AND kind = ?",
                 new String[]{Long.toString(id), Integer.toString(MEMORY)}) == 1;
