@@ -13,6 +13,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.regex.Pattern;
 
 /** Runs the original user query against the packaged tool registry. */
@@ -39,6 +43,12 @@ public final class Needle {
 
     static final int MAX_ACTIONS=2;
     static final double THRESHOLD = 0.75;
+    private static final ExecutorService reverseWorker = Executors.newSingleThreadExecutor(task -> {
+        Thread thread = new Thread(task, "Pico-Needle-reverse");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private static volatile boolean verifiedFullRegistry;
 
     static final class Prediction {
         final String name;
@@ -69,6 +79,62 @@ public final class Needle {
                     && ungrounded != null && ungrounded.length() == 0
                     && Boolean.FALSE.equals(check.opt("negation")) && confidence >= 0 && confidence <= 1;
             safe=complete && confidence>=THRESHOLD;
+        }
+    }
+
+    static final class PredictionPair {
+        final Prediction normal, reversed;
+
+        PredictionPair(Prediction normal, Prediction reversed) {
+            this.normal = normal;
+            this.reversed = reversed;
+        }
+    }
+
+    static void markFullRegistryVerified() {
+        verifiedFullRegistry = true;
+    }
+
+    PredictionPair predictForRouting(String query) {
+        if (!verifiedFullRegistry || !matchedTrigger(query).isEmpty())
+            return new PredictionPair(predict(query), null);
+        return predictPair(query);
+    }
+
+    /** Diagnostic and warm-path pair. Focused commands need only the normal prediction. */
+    PredictionPair predictPair(String query) {
+        try { schema(assets, query); }
+        catch (IOException | JSONException | RuntimeException unavailable) {
+            return new PredictionPair(predict(query), null);
+        }
+        if (!matchedTrigger(query).isEmpty()) return new PredictionPair(predict(query), null);
+
+        Future<Prediction> reverse = reverseWorker.submit(() -> predict(query, true));
+        Prediction normal;
+        try {
+            normal = predict(query);
+        } catch (RuntimeException | Error failure) {
+            await(reverse); // Do not leave native inference running alongside unrelated work.
+            throw failure;
+        }
+        return new PredictionPair(normal, await(reverse));
+    }
+
+    private static Prediction await(Future<Prediction> reverse) {
+        boolean interrupted = false;
+        try {
+            for (;;) {
+                try { return reverse.get(); }
+                catch (InterruptedException waiting) { interrupted = true; }
+                catch (ExecutionException failure) {
+                    Throwable cause = failure.getCause();
+                    if (cause instanceof Error) throw (Error) cause;
+                    if (cause instanceof RuntimeException) throw (RuntimeException) cause;
+                    throw new IllegalStateException("Reverse prediction failed.", cause);
+                }
+            }
+        } finally {
+            if (interrupted) Thread.currentThread().interrupt();
         }
     }
 

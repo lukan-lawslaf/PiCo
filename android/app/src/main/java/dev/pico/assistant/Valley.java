@@ -12,7 +12,11 @@ final class Valley {
     private final Paint p = new Paint();
     private final Random rng = new Random(501);
 
-    Bitmap paint() {
+    // The landscape is immutable and shared by the home screen and the welcome sequence.
+    private static final class Panorama { static final Bitmap PRINT=new Valley().paint(); }
+    static Bitmap landscape() { return Panorama.PRINT; }
+
+    private Bitmap paint() {
         gradient(0,H,new int[]{0xff0c0d26,0xff191c48,0xff373a86,0xff7772ce,0xfff09aca,
                 0xffffbb94,0xfff68ea3,0xff5856a2,NIGHT},
                 new float[]{0,.27f,.47f,.57f,.655f,.717f,.755f,.82f,1});
@@ -93,7 +97,38 @@ final class Valley {
             c.restore();
         }
         gradient(345,H,new int[]{0x000a0b1c,NIGHT,NIGHT},new float[]{0,.9f,1});
-        return image;
+        return print();
+    }
+
+    // Two interlaced grids of clustered dots. Light areas become dark pinholes
+    // and the ridges stay sharp. Rasterize once, never on an animation frame.
+    private Bitmap print() {
+        final int w=W*2,h=H*2;
+        int[] source=new int[W*H], out=new int[w*h];
+        image.getPixels(source,0,W,0,0,W,H);
+        int[] ink={NIGHT,0xff121532,0xff2e326f,0xff6064bd,0xffab91e2,0xffffabb0,0xffffdcac,0xfffff6dc};
+        int[] stops={12,27,53,94,140,172,204,238};
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++) {
+            int pixel=source[(y/2)*W+x/2];
+            int tone=(Color.red(pixel)*3+Color.green(pixel)*4+Color.blue(pixel))/8;
+            int n=0;
+            while(n<stops.length-2 && tone>=stops[n+1])n++;
+            float t=Math.max(0,Math.min(1,(tone-stops[n])/(float)(stops[n+1]-stops[n])));
+            int dx=x%8-4,dy=y%8-4;
+            int ax=4-Math.abs(dx),ay=4-Math.abs(dy);
+            float distance=Math.min(dx*dx+dy*dy,ax*ax+ay*ay);
+            float threshold=distance<8 ? (distance+.35f)/10.4f : .79f+(distance-8)*.026f;
+            // Retain the original peach and violet hues between ink levels.
+            float ramp=Math.max(0,Math.min(1,(t-threshold)*6+.5f));
+            int dot=mix(ink[n],ink[n+1],ramp);
+            out[y*w+x]=mix(pixel,dot,.83f);
+        }
+        return Bitmap.createBitmap(out,w,h,Bitmap.Config.ARGB_8888);
+    }
+    private static int mix(int a,int b,float f) {
+        return Color.rgb((int)(Color.red(a)*(1-f)+Color.red(b)*f),
+                (int)(Color.green(a)*(1-f)+Color.green(b)*f),
+                (int)(Color.blue(a)*(1-f)+Color.blue(b)*f));
     }
     private void gradient(int top,int bottom,int[] colors,float[] stops) {
         p.setShader(new LinearGradient(0,top,0,bottom,colors,stops,Shader.TileMode.CLAMP));

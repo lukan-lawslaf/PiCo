@@ -52,12 +52,15 @@ public final class SpeechIO implements AutoCloseable {
     private SpeechRecognizer recognizer;
     private Runnable checkTimeout;
     private List<String> languages;
+    private Locale onlineLanguage;
+    private Locale recognitionLanguage;
     private int nextLanguage;
     private boolean listening;
     private boolean permissionPending;
     private TextToSpeech tts;
     private boolean ttsReady;
     private String pendingSpeech;
+    private Locale speakingLanguage;
     private final ArrayDeque<String> remainingSpeech = new ArrayDeque<>();
     private long nextUtterance;
     private String activeUtterance;
@@ -66,6 +69,15 @@ public final class SpeechIO implements AutoCloseable {
     public SpeechIO(Activity activity, Listener listener) {
         this.activity = activity;
         this.listener = listener;
+    }
+
+    /** Select the language for new online speech turns. Pass null for offline English. */
+    public void setOnlineLanguage(String tag) {
+        Locale language = SpeechLocales.parse(tag);
+        if (tag != null && language == null) {
+            throw new IllegalArgumentException("Enter a valid speech language tag.");
+        }
+        onlineLanguage = language;
     }
 
     public void toggleListening() {
@@ -142,7 +154,10 @@ public final class SpeechIO implements AutoCloseable {
     private void beginTurn() {
         stopSpeaking();
         nextLanguage = 0;
-        languages = EnglishPacks.order(Locale.getDefault(), Collections.emptyList());
+        recognitionLanguage = onlineLanguage;
+        languages = recognitionLanguage == null
+                ? EnglishPacks.order(Locale.getDefault(), Collections.emptyList())
+                : Collections.singletonList(recognitionLanguage.toLanguageTag());
         try {
             SpeechRecognizer session = SpeechRecognizer.createOnDeviceSpeechRecognizer(activity);
             recognizer = session;
@@ -161,27 +176,42 @@ public final class SpeechIO implements AutoCloseable {
     // Only query Android's on-device service. Gboard manages its own models.
     private void checkPacks(SpeechRecognizer session) {
         listener.onCheckingMic(true);
-        checkTimeout = () -> finishCheck(session, Collections.emptyList());
+        checkTimeout = () -> finishCheck(session, null);
         main.postDelayed(checkTimeout, 1400);
         try {
             session.checkRecognitionSupport(request(languages.get(0)), activity.getMainExecutor(),
                     new RecognitionSupportCallback() {
                 @Override public void onSupportResult(RecognitionSupport result) {
-                    finishCheck(session, result.getInstalledOnDeviceLanguages());
+                    List<String> installed = result.getInstalledOnDeviceLanguages();
+                    // Some on-device services provide no language inventory.
+                    if (installed.isEmpty() && result.getPendingOnDeviceLanguages().isEmpty()
+                            && result.getSupportedOnDeviceLanguages().isEmpty()) installed = null;
+                    finishCheck(session, installed);
                 }
                 @Override public void onError(int code) {
-                    finishCheck(session, Collections.emptyList());
+                    finishCheck(session, languageUnavailable(code) ? Collections.emptyList() : null);
                 }
             });
         } catch (RuntimeException unsupported) {
-            finishCheck(session, Collections.emptyList());
+            finishCheck(session, null);
         }
     }
 
     private void finishCheck(SpeechRecognizer session, List<String> installed) {
         if (closed || session != recognizer || checkTimeout == null) return;
         clearCheck();
-        languages = EnglishPacks.order(Locale.getDefault(), installed);
+        if (recognitionLanguage == null) {
+            languages = EnglishPacks.order(Locale.getDefault(),
+                    installed == null ? Collections.emptyList() : installed);
+        } else if (installed != null) {
+            languages = SpeechLocales.installed(recognitionLanguage, installed);
+            if (languages.isEmpty()) {
+                String error = recognitionError(SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE);
+                releaseRecognizer(false);
+                listener.onSpeechError(error);
+                return;
+            }
+        }
         listen(session);
     }
 
@@ -240,10 +270,19 @@ public final class SpeechIO implements AutoCloseable {
         }
     }
 
-    private static String recognitionError(int error) {
+    private static boolean languageUnavailable(int error) {
+        return error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED
+                || error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE;
+    }
+
+    private String recognitionError(int error) {
         switch (error) {
             case SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED:
             case SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE:
+                if (recognitionLanguage != null) {
+                    return "No offline speech pack for " + recognitionLanguage.getDisplayName()
+                            + ". Check Android speech settings or use the keyboard.";
+                }
                 return "No usable offline English pack. Tap the mic on your keyboard.";
             case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:
                 return PERMISSION_REQUIRED;
@@ -279,8 +318,7 @@ public final class SpeechIO implements AutoCloseable {
 
         @Override public void onError(int error) {
             if (recognizer == session) {
-                boolean retry = listening && (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED
-                        || error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)
+                boolean retry = listening && languageUnavailable(error)
                         && nextLanguage < languages.size();
                 releaseRecognizer(false);
                 if (!closed && retry) {
@@ -327,6 +365,7 @@ public final class SpeechIO implements AutoCloseable {
             return;
         }
         pendingSpeech = text;
+        speakingLanguage = onlineLanguage;
         if (tts == null) {
             tts = new TextToSpeech(activity.getApplicationContext(),
                     status -> main.post(() -> onTtsInitialized(status)));
@@ -345,7 +384,7 @@ public final class SpeechIO implements AutoCloseable {
             tts.shutdown();
             tts = null;
             if (requested) {
-                listener.onSpeechError(VOICE_UNAVAILABLE);
+                listener.onSpeechError(voiceUnavailable());
             }
             return;
         }
@@ -378,7 +417,7 @@ public final class SpeechIO implements AutoCloseable {
         }
         if (!selectOfflineVoice()) {
             stopSpeaking();
-            listener.onSpeechError(VOICE_UNAVAILABLE);
+            listener.onSpeechError(voiceUnavailable());
             return;
         }
         remainingSpeech.clear();
@@ -420,35 +459,44 @@ public final class SpeechIO implements AutoCloseable {
     }
 
     private boolean selectOfflineVoice() {
-        if (isOfflineEnglish(tts.getVoice())) {
+        Locale preferred = speakingLanguage == null ? Locale.US : speakingLanguage;
+        Voice current = tts.getVoice();
+        if (isOfflineVoice(current) && (speakingLanguage == null || preferred.equals(current.getLocale()))) {
             return true;
         }
         Set<Voice> voices = tts.getVoices();
         if (voices == null) {
-            return false;
+            return isOfflineVoice(current);
         }
         ArrayList<Voice> candidates = new ArrayList<>();
         for (Voice voice : voices) {
-            if (isOfflineEnglish(voice)) {
+            if (isOfflineVoice(voice)) {
                 candidates.add(voice);
             }
         }
-        candidates.sort(Comparator.comparing((Voice voice) -> !Locale.US.equals(voice.getLocale()))
+        candidates.sort(Comparator.comparing((Voice voice) -> !preferred.equals(voice.getLocale()))
                 .thenComparing(Comparator.comparingInt(Voice::getQuality).reversed())
                 .thenComparingInt(Voice::getLatency));
         for (Voice voice : candidates) {
-            if (tts.setVoice(voice) == TextToSpeech.SUCCESS && isOfflineEnglish(tts.getVoice())) {
+            if (tts.setVoice(voice) == TextToSpeech.SUCCESS && isOfflineVoice(tts.getVoice())) {
                 return true;
             }
         }
-        return false;
+        return isOfflineVoice(tts.getVoice());
     }
 
-    private static boolean isOfflineEnglish(Voice voice) {
+    private boolean isOfflineVoice(Voice voice) {
         return voice != null && !voice.isNetworkConnectionRequired()
-                && Locale.ENGLISH.getLanguage().equals(voice.getLocale().getLanguage())
+                && SpeechLocales.matches(speakingLanguage == null ? Locale.ENGLISH : speakingLanguage,
+                        voice.getLocale())
                 && (voice.getFeatures() == null
                 || !voice.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED));
+    }
+
+    private String voiceUnavailable() {
+        if (speakingLanguage == null) return VOICE_UNAVAILABLE;
+        return "No offline voice for " + speakingLanguage.getDisplayName()
+                + ". Read Pico's reply on screen.";
     }
 
     private void finishUtterance(String utterance, boolean failed) {
@@ -461,7 +509,7 @@ public final class SpeechIO implements AutoCloseable {
             activeUtterance = null;
             if (!closed) listener.onSpeaking(false);
             if (!closed) {
-                if (failed) listener.onSpeechError(VOICE_UNAVAILABLE);
+                if (failed) listener.onSpeechError(voiceUnavailable());
                 else listener.onPlaybackComplete();
             }
         }

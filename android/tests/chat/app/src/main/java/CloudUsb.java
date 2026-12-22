@@ -40,7 +40,26 @@ final class CloudUsb {
         }
 
         try {
-            String summary = CloudCheck.usbCheck(test.getTargetContext(), key, "yes".equals(save));
+            String summary;
+            if("gemini".equals(args.getString("provider"))) {
+                if(!key.matches("[A-Za-z0-9_.-]{16,256}") || key.startsWith("sk-or-") || !"yes".equals(save))
+                    throw new IllegalStateException();
+                android.content.Context context=test.getTargetContext();
+                Class<?> type=context.getClassLoader().loadClass("dev.pico.assistant.GeminiSettings");
+                java.lang.reflect.Constructor<?> ctor=type.getDeclaredConstructor(android.content.Context.class);
+                ctor.setAccessible(true);
+                Object settings=ctor.newInstance(context);
+                java.lang.reflect.Method read=type.getDeclaredMethod("key");
+                java.lang.reflect.Method store=type.getDeclaredMethod("save",String.class,String.class);
+                java.lang.reflect.Method model=type.getDeclaredMethod("model");
+                read.setAccessible(true);store.setAccessible(true);model.setAccessible(true);
+                store.invoke(settings,key,model.invoke(settings));
+                if(!key.equals(read.invoke(settings))) throw new IllegalStateException();
+                summary="Google key encrypted and verified - capture off";
+            } else {
+                if(!key.startsWith("sk-or-")) throw new IllegalStateException();
+                summary=CloudCheck.usbCheck(test.getTargetContext(), key, "yes".equals(save));
+            }
             if (summary == null || summary.contains(key) || summary.contains("sk-or-")
                     || !summary.matches("[A-Za-z0-9= -]{1,256}")) {
                 throw new IllegalStateException();
@@ -101,7 +120,7 @@ final class CloudUsb {
         try {
             read(peer, encoded, deadline);
             String key = new String(encoded, StandardCharsets.US_ASCII);
-            if (!key.matches("sk-or-[A-Za-z0-9_-]+")) {
+            if (!key.matches("[A-Za-z0-9_.-]+")) {
                 throw new IOException();
             }
             return key;

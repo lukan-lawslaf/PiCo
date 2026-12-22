@@ -23,6 +23,12 @@ final class CloudSettings {
     static final String DECIDER="perplexity/pplx-decider-flash-v1.3:free";
     private static final String ALIAS="pico.provider.v1";
     final String base, model;
+    final String language;
+    final boolean reasoning;
+    final String effort;
+    static String effort(String value) {
+        return value!=null && value.matches("auto|off|low|medium|high") ? value : "auto";
+    }
     final boolean enabled, tools, review, saved;
     private final SharedPreferences prefs;
 
@@ -30,6 +36,9 @@ final class CloudSettings {
         prefs=c.getSharedPreferences("provider",Context.MODE_PRIVATE);
         base=prefs.getString("base",OPENROUTER);
         model=prefs.getString("model",NEMOTRON);
+        language=prefs.getString("language","system");
+        effort=effort(prefs.getString("effort",prefs.getBoolean("reasoning",true)?"auto":"off"));
+        reasoning=!"off".equals(effort);
         saved=prefs.contains("token");
         enabled=saved && prefs.getBoolean("enabled",false);
         tools=prefs.getBoolean("tools",true);
@@ -61,16 +70,36 @@ final class CloudSettings {
     }
 
     private static SecretKey secret(boolean create) throws Exception {
-        SecretKey key=(SecretKey)store().getKey(ALIAS,null);
+        return secret(ALIAS,create);
+    }
+    static synchronized SecretKey secret(String alias,boolean create) throws Exception {
+        SecretKey key=(SecretKey)store().getKey(alias,null);
         if(key!=null || !create) return key;
         KeyGenerator gen=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
-        gen.init(new KeyGenParameterSpec.Builder(ALIAS,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
+        gen.init(new KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build());
         return gen.generateKey();
     }
 
     void save(String url,String id,String key,boolean on,boolean actions,boolean check) throws Exception {
+        save(url,id,key,on,actions,check,model.equals(id) && base.equals(validBase(url))?effort:"auto",language);
+    }
+
+    String voiceTag() {
+        if(!"system".equals(language)) return language;
+        // Let Android pick an installed regional variant of the system language.
+        String code=java.util.Locale.getDefault().getLanguage();
+        return code.isEmpty()?null:code;
+    }
+
+    void save(String url,String id,String key,boolean on,boolean actions,boolean check,
+              boolean think,String voiceTag) throws Exception {
+        save(url,id,key,on,actions,check,think?"auto":"off",voiceTag);
+    }
+    void save(String url,String id,String key,boolean on,boolean actions,boolean check,
+              String preference,String voiceTag) throws Exception {
+        String level=OPENROUTER.equals(validBase(url))?effort(preference):"auto";
         url=validBase(url);
         id=id.trim();
         if(!id.matches("[A-Za-z0-9_./:@+-]{1,180}") || DECIDER.equals(id))
@@ -90,6 +119,7 @@ final class CloudSettings {
                     cipher.doFinal(key.getBytes(StandardCharsets.UTF_8)),Base64.NO_WRAP));
         }
         if(!editor.putString("base",url).putString("model",id).putBoolean("enabled",on)
+                .putString("effort",level).putBoolean("reasoning",!"off".equals(level)).putString("language",voiceTag)
                 .putBoolean("tools",actions).putBoolean("review",actions && check).commit())
             throw new java.io.IOException();
     }
@@ -107,4 +137,6 @@ final class CloudSettings {
         if(!prefs.edit().clear().commit()) throw new java.io.IOException();
         store().deleteEntry(ALIAS);
     }
+
+    static void removeSecret(String alias) throws Exception { store().deleteEntry(alias); }
 }

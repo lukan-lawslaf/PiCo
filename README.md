@@ -1,28 +1,65 @@
 # Pico
 
-Pico is an offline-first Android assistant. The **0.8 development build** adds optional online chat and phone actions with your own provider key, foreground Live voice and PDF export. It starts offline. [Setup, privacy and limitations](android/README.md#online-mode-and-live-voice)
+Pico is an offline-first Android assistant. The **0.16 development build** runs English chat, photo analysis and 42 phone tools locally. With your own API key, you can enable multilingual chat and up to 52 tools online. [Current capabilities and proposed next steps](#where-pico-stands) · [Evidence and limits](android/tests/results/README.md) · [Android guide](docs/pico-010.md)
 
 **[Download Pico 0.8 for Android · 299.6 MB](https://github.com/lukan-lawslaf/PiCo/releases/download/v0.8/Pico-English.apk)** · [Release notes and SHA-256](https://github.com/lukan-lawslaf/PiCo/releases/tag/v0.8) · [Architecture](#how-pico-routes-a-request) · [42 tools](#what-you-can-ask) · [Windows prototype](#windows-prototype)
 
-## What's new in 0.8
+## Where Pico stands
+
+The public **0.8 APK** analyzes photos locally. To try **0.16**, [build from source](android/README.md#build-from-source). The development version adds reviewed online attachments, searchable chats and projects, Office file support, Gemini Live and Studio. It includes nine backgrounds and five animated avatars drawn in code. Version 0.16 refines the Black Hole rings, Mystic hood and Ghost fabric.
+
+**What has been tested?** The signed 0.16 English build was installed on a CMF Phone 2 Pro. Avatar checks ran on an emulator. Earlier phone tests demonstrated a cloud model reading the date and time and saving both in a note. Google model discovery and simulated Live sessions passed, but a full live camera or screen conversation still needs real-device verification. See the [versioned test record](android/tests/results/README.md).
+
+### Proposed next steps
+
+1. **Measure action reliability.** Repeat the [offline routing comparison](android/tests/results/registry-check.md) on new requests and ordinary conversation. Record model predictions, accepted proposals and completed Android actions separately.
+2. **Improve first response time.** Profile cold startup, warm replies and memory on the current build, then repeat on a second ARM64 phone.
+3. **Test interrupted sessions.** Verify voice, camera, screen sharing and Studio with a real provider. Check permission denial, disconnection and cancellation, including whether an interrupted request can repeat an action.
+4. **Prepare the next public APK.** Check in-place upgrades, saved data, file handling and offline operation before publishing a signed build with its test results and checksum.
+
+## Core features
 
 - **Offline** runs the fine-tuned English LFM, Needle 3 and Mirage on your phone. [Training and evaluation](training/final/README.md)
-- **Online mode** lets you choose an OpenAI-compatible HTTPS provider and model. Bring your own key in Settings. Online mode starts off. Every online action needs your approval.
-- **Live voice** listens again after the spoken reply finishes. Stay in Pico and tap Stop live to end the session.
+- **Online mode** lets you choose an OpenAI-compatible HTTPS provider and model. Bring your own key in Settings. Online mode starts off. Routine online actions can run automatically with a six-step budget. Sensitive steps remain reviewed.
+- **Hands-free voice** listens again after the spoken reply finishes. Stay in Pico and tap the stop icon to end the session. Gemini Live is a separate, manually started Google session.
 - **PDF export** saves the latest reply from Activity. Online models with native tool support can also draft a document for review.
 
-The screenshots below show the earlier [0.6 release](https://github.com/lukan-lawslaf/PiCo/releases/tag/v0.6).
+### The new home screen
+
+**Settings → Avatar** lets you preview Original, Black Hole, Earth, Ghost and Mystic. Tap **Use avatar** to save your choice for Home and the intro. The moon circles Earth, light flows around Black Hole, Ghost’s hem ripples and Mystic’s clasp glows. Original keeps its orbiting star.
+
+**Settings → Background** lets you pin Valley, Pixel, Dither, ASCII, Halftone, Motion Blur, Stonehenge, Loki or Eclipse. Turn on **Rotate scenes** to cycle through the collection during the intro and while Home is idle. Rotation pauses while you type or read.
+
+Select **Choose a photo** to preview your own image. Pico keeps one compressed copy on this phone and excludes it from rotation. You can replace or remove the copy without changing the original.
+
+<p>
+  <img src="docs/backgrounds-0.13.png" alt="Background collection and photo picker" width="30%">
+  <img src="docs/pixel-0.15.png" alt="Black Hole with a pixel art sunset on Home" width="30%">
+  <img src="docs/earth-0.15.png" alt="Earth over dithered clouds on Home" width="30%">
+</p>
+
+<p>
+  <img src="docs/settings-0.13.png" alt="Appearance settings" width="23%">
+  <img src="docs/avatars-0.16.png" alt="Avatar picker with Earth selected" width="23%">
+  <img src="docs/tools-0.12.png" alt="Searchable examples for phone actions" width="23%">
+  <img src="docs/live-0.12.png" alt="Live session choices and disclosure" width="23%">
+</p>
+
+**Settings → Chat model** includes reasoning effort for OpenRouter. **Gemini Live & Studio** checks the [Google model catalog](https://ai.google.dev/api/models) for your key. Pick separate models for Live, Search and images. Google can still limit a listed model by project or quota. If a request fails, Studio keeps the draft for review.
+
+The first launch plays a short, skippable welcome. Open **Settings → Replay intro** to see it again. Tap **+** for attachments, the mic to dictate a draft or the waveform to talk hands-free. The separate **Live** tab opens Gemini Live. Use the pencil button for a new chat.
 
 <p align="center">
-  <img src="docs/home-0.6.png" alt="Pico's star and orbit above a mountain lake, with voice and keyboard controls" width="40%">
-  <img src="docs/reply-0.6.png" alt="A six-line reply on the home screen with Pico lower over the lake" width="40%">
+  <img src="docs/intro-0.11.png" alt="Meet Pico welcome over the printed landscape" width="30%">
+  <img src="docs/home-0.11.png" alt="Home with the greeting, message field and navigation" width="30%">
+  <img src="docs/editor-0.11.png" alt="Full-width draft with controls below the text" width="30%">
 </p>
 
 ### Reading replies
 
-The orbiting globe moves down as a reply grows. A soft shade follows the text so it stays readable over the sunset. Scroll long answers in place, then open **Activity → Route** to see how Pico chose a tool. Android Canvas draws the companion and reuses a cached ASCII texture.
+The orbiting globe moves down as a reply grows. A soft shade follows the text so it stays readable over the sunset. Scroll long answers in place, then open **Menu → Current activity → Route** to see how Pico chose a tool. Android Canvas draws the companion and reuses a cached ASCII texture.
 
-[Long response test](docs/overflow-0.6.png) · [Activity view](docs/activity-0.6.png) · [UI test source](android/tests/chat/app/src/main/java/ReadingCheck.java)
+[Reply preview](docs/reply-0.11.png) · [Device checks](android/tests/results/README.md) · [UI test source](android/tests/chat/app/src/main/java/ReadingCheck.java)
 
 ### Try it on Android
 
@@ -30,21 +67,33 @@ The orbiting globe moves down as a reply grows. A soft shade follows the text so
 2. In airplane mode, tap the keyboard and type or dictate **Set a timer for 10 seconds**. Review the text, tap Send and confirm if prompted.
 3. Ask **How much time is left?** or tap **Tools** for editable examples. Enable notifications for background alerts.
 
-The gold mic uses Android's on-device English recognizer on supported Android 12+ phones. Your keyboard and speech services manage their own language packs. Check them in airplane mode before relying on offline speech.
+The microphone uses Android's on-device speech recognizer on supported Android 12+ phones. Your keyboard and speech services manage their own language packs. Check them in airplane mode before relying on offline speech.
 
 ## How Pico routes a request
 
-The diagram describes text and speech in the **0.8 English development build**. Attached photos go directly to the local vision pipeline in either mode.
+The diagram describes the **0.16 development build**. Online requests use the selected model. The earlier 0.8 APK routes all photos to Mirage.
 
 ```mermaid
 flowchart TD
     I["Type, dictate or speak in Live voice"] --> NET{"Online mode enabled and connected?"}
     NET -->|No| E{"Local actions enabled?"}
-    NET -->|Yes| CLOUD["Configured chat model · text only"]
+    NET -->|Yes| CLOUD["Configured chat model · multilingual"]
+    FILE["Photo or PDF"] --> REVIEW{"Review upload"}
+    REVIEW -->|Approved and connected| VL["Image pixels or PDF page images · tools disabled"] --> O
+    REVIEW -->|Photo kept offline| MIR["Mirage → English LFM"] --> O
+    REVIEW -->|Cancel| DRAFT["Keep draft"]
     CLOUD -->|Chat| O
     CLOUD -->|Tool proposal| VALID["Check schema, argument limits and action count"]
     VALID -->|Pass| SECOND{"Optional OpenRouter Decider check"}
-    SECOND -->|Off or allowed| C
+    SECOND -->|Off or allowed| POLICY{"Automatic or approved?"}
+    POLICY -->|Yes| EXEC{"Result available?"}
+    POLICY -->|Declined| X
+    EXEC -->|Inline| RESULT["Actual Android observation · up to six calls"] --> CLOUD
+    EXEC -->|Handoff| V
+    GL["Start Gemini Live · separate Google key"] --> MEDIA["Mic with optional camera or Android screen consent"]
+    MEDIA --> LIVE["Gemini native voice and captions"]
+    LIVE -->|Supported functions| GV["Validate · review changes during visual sharing"]
+    GV -->|Permitted| GR["Android result or handoff status"] --> LIVE
     SECOND -->|Blocked or failed| X
     VALID -->|Fail| X
     E -->|Off| H["Direct LFM chat · no tool execution"] --> O
@@ -85,7 +134,7 @@ The [router](android/app/src/main/java/dev/pico/assistant/Router.java) uses the 
 
 ## What you can ask
 
-The app's Tools panel shows selected tested examples. The table describes all 42 registered functions. Some examples below are unreliable. See the [current comparison](android/tests/results/registry-check.md) and [previous Needle-only results](android/tests/results/multi-summary.md).
+The app's Tools panel shows selected tested examples. The table describes the 42 offline functions. The [online catalog](android/app/src/main/java/dev/pico/assistant/CloudTools.java) includes those 42 plus ten more for device readings, maps, email drafts and documents. A registered function can still be missed or misidentified. See the [registry comparison](android/tests/results/registry-check.md) and [previous Needle-only results](android/tests/results/multi-summary.md).
 
 | Area | Tools | Example |
 | --- | --- | --- |
@@ -106,7 +155,7 @@ Pico supports one active timer. You select the screenshot for analysis and compl
 
 ## On-device checks
 
-The [0.8 phone checks](android/tests/results/README.md) cover cloud proposals, encrypted credentials, offline mode switching, simulated speech turns and six-page PDF rendering. Real microphone accuracy, audible playback and the final PDF review on an unlocked phone still need testing.
+The [0.8 phone checks](android/tests/results/README.md) cover cloud proposals, encrypted credentials, offline mode switching, two audible live voice replies with automatic microphone restart, and PDF review, saving and rendering. Tap **Stop live** to end a session. Saying those words sends a chat message.
 
 On a CMF Phone 2 Pro, the 0.6 development APK measured **298.5 MB**. Four process memory samples during local chat ranged from **366 to 369 MiB PSS**. These are snapshots of the whole app. Peak memory and other workloads can differ.
 

@@ -39,6 +39,50 @@ final class Art {
             c.scale(unit,unit);
             pen.setStrokeWidth(1.8f);
             switch (name) {
+                case "insert":
+                    line(c,5,19,19,5);line(c,6,5,19,5,19,18);break;
+                case "search":
+                    c.drawCircle(10,10,7,pen);line(c,15,15,21,21);break;
+                case "screen":
+                    c.drawRoundRect(2,4,22,18,3,3,pen);line(c,12,18,12,21);line(c,8,21,16,21);break;
+                case "chevron":line(c,9,5,16,12,9,19);break;
+                case "check":line(c,4,12,10,18,21,6);break;
+                case "spark":
+                    path.rewind();path.moveTo(12,2);path.quadTo(13,11,22,12);path.quadTo(13,13,12,22);
+                    path.quadTo(11,13,2,12);path.quadTo(11,11,12,2);c.drawPath(path,pen);break;
+                case "globe":
+                    c.drawCircle(12,12,10,pen);c.drawOval(8,2,16,22,pen);line(c,2,12,22,12);break;
+                case "layers":
+                    line(c,2,8,12,3,22,8,12,13,2,8);line(c,2,12,12,17,22,12);line(c,2,16,12,21,22,16);break;
+                case "play":
+                    c.drawCircle(12,12,9.5f,pen);
+                    line(c,10,8,16,12,10,16,10,8);break;
+                case "live":
+                    c.drawRoundRect(2,5,15,19,3,3,pen);
+                    line(c,15,10,22,6,22,18,15,14);break;
+                case "menu":
+                    line(c,3,6,21,6);line(c,3,12,16,12);line(c,3,18,19,18);break;
+                case "compose":
+                    line(c,12,4,5,4,3,6,3,19,5,21,18,21,20,19,20,12);
+                    line(c,9,15,10,11,19,2,22,5,13,14,9,15);break;
+                case "waveform":
+                    pen.setStrokeWidth(2.5f);
+                    for(int i=0;i<5;i++){
+                        int h=i==1?9:i==2?5:i==3?7:2;
+                        line(c,3+i*4.5f,12-h,3+i*4.5f,12+h);
+                    } break;
+                case "studio":
+                    c.drawRoundRect(3,6,18,21,3,3,pen);
+                    line(c,4,18,8,14,11,17,15,12,18,15);
+                    line(c,18,1,18,7);line(c,15,4,21,4);break;
+                case "tools":
+                    for(int y=5;y<=19;y+=7){
+                        int x=y==12?15:8;
+                        line(c,2,y,x-2,y);line(c,x+2,y,22,y);c.drawCircle(x,y,2,pen);
+                    }break;
+                case "shelf":
+                    c.drawRoundRect(2,3,22,18,5,5,pen);
+                    line(c,7,8,17,8);line(c,7,12,13,12);line(c,6,18,5,22,11,18);break;
                 case "keyboard":
                     c.drawRoundRect(1,5,23,19,3,3,pen);
                     for(int i=0;i<5;i++){

@@ -20,13 +20,18 @@ final class Router {
             this.steps=steps;
             this.call=steps.length==1?steps[0]:null;
             this.message=null;
+            this.source="";
             this.trace=trace;
             this.chat=false;
             this.confirm=review || steps.length>1 || steps[0].args.length()==0;
         }
-        final String message, trace;
+        final String message, trace, source;
         final boolean confirm, chat;
         Result(ToolCall call, String message, String trace, boolean confirm, boolean chat) {
+            this(call,message,trace,confirm,chat,"");
+        }
+        Result(ToolCall call, String message, String trace, boolean confirm, boolean chat,String source) {
+            this.source=source;
             this.call=call;
             this.steps=call==null?new ToolCall[0]:new ToolCall[]{call};
             this.message=message;
@@ -54,7 +59,7 @@ final class Router {
 
     // A second ordering tests sensitivity to tool placement. Only a validated
     // agreement can use the higher score. Focused calls have just one schema.
-    private Result verify(Needle.Prediction p,String query,String original,String rule,
+    private Result verify(Needle.Prediction p,Needle.Prediction reversed,String query,String original,String rule,
                           StringBuilder path,boolean retry,int expectedCount) {
         path.append("Needle ").append(trace(p));
         if(p.overLimit) return limit(path.toString());
@@ -65,7 +70,7 @@ final class Router {
         }
         double score=p.confidence;
         if(p.trigger.isEmpty()) {
-            Needle.Prediction other=needle.predict(query,true);
+            Needle.Prediction other=reversed==null?needle.predict(query,true):reversed;
             path.append(" → reversed ").append(trace(other));
             if(other.overLimit) return limit(path.toString());
             if(!Needle.agree(steps,needle.plan(other,original,rule,0))) {
@@ -78,6 +83,7 @@ final class Router {
             path.append(" → below 75%");
             return null;
         }
+        if(p.trigger.isEmpty()) Needle.markFullRegistryVerified();
         return new Result(steps,path+(retry?" → validated retry":" → validated"),retry || !p.safe);
     }
 
@@ -90,9 +96,10 @@ final class Router {
                 return new Result(null,"Local chat is unavailable.","Needle off → LFM unavailable",false,false);
             }
         }
-        Needle.Prediction first=needle.predict(raw);
+        Needle.PredictionPair predictions=needle.predictForRouting(raw);
+        Needle.Prediction first=predictions.normal;
         StringBuilder trace=new StringBuilder();
-        Result direct=verify(first,raw,raw,first.trigger,trace,false,0);
+        Result direct=verify(first,predictions.reversed,raw,raw,first.trigger,trace,false,0);
         if(direct!=null) return direct;
         String path=trace.toString();
         boolean veto=first.negated || ToolCall.blocked(raw);
@@ -110,9 +117,10 @@ final class Router {
                     String rewrite=brain.command(raw,context);
                     if (rewrite.isEmpty() || rewrite.contains("\n") || rewrite.length()>360)
                         return ask(path+" → invalid rewrite");
-                    Needle.Prediction second=needle.predict(rewrite);
+                    Needle.PredictionPair retried=needle.predictForRouting(rewrite);
+                    Needle.Prediction second=retried.normal;
                     trace=new StringBuilder(path).append(" → ").append(rewrite).append(" → ");
-                    Result retry=verify(second,rewrite,raw,first.trigger,trace,true,batch?first.calls.length():0);
+                    Result retry=verify(second,retried.reversed,rewrite,raw,first.trigger,trace,true,batch?first.calls.length():0);
                     return retry==null?ask(trace+" → rejected"):retry;
                 case "ASK":
                 default:

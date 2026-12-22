@@ -26,7 +26,7 @@ class SmokeError(Exception):
 
 
 def child_environment():
-    private = {"openrouter_api_key", "open_router", "adb_trace", "adb_server_socket",
+    private = {"openrouter_api_key", "open_router", "gemini_key", "gemini_api_key", "google_api_key", "adb_trace", "adb_server_socket",
                "android_adb_server_address", "android_adb_server_port"}
     return {name: value for name, value in os.environ.items() if name.lower() not in private}
 
@@ -116,7 +116,7 @@ def result_summary(records, key):
     return summary.decode("ascii")
 
 
-def run(adb, serial, save):
+def run(adb, serial, save, gemini=False):
     environment = child_environment()
     base = [adb, "-H", "127.0.0.1", "-P", "5037"]
     device = [*base, "-s", serial]
@@ -125,11 +125,16 @@ def run(adb, serial, save):
         raise SmokeError(usb_failure)
 
     try:
-        key = credentials().encode("ascii")
+        if gemini:
+            from gemini_models import credentials as gemini_credentials
+            key = gemini_credentials().encode("ascii")
+        else:
+            key = credentials().encode("ascii")
     except (OSError, UnicodeError, SystemExit):
-        raise SmokeError("No valid OpenRouter credential was found.") from None
-    if not re.fullmatch(rb"sk-or-[A-Za-z0-9_-]{1,506}", key):
-        raise SmokeError("No valid OpenRouter credential was found.")
+        raise SmokeError("No valid provider credential was found.") from None
+    pattern = rb"[A-Za-z0-9_.-]{16,256}" if gemini else rb"sk-or-[A-Za-z0-9_-]{1,506}"
+    if not re.fullmatch(pattern,key) or (gemini and key.startswith(b"sk-or-")):
+        raise SmokeError("No valid provider credential was found.")
 
     name = "pico-cloud-" + secrets.token_hex(16)
     client_nonce = secrets.token_urlsafe(16)
@@ -141,7 +146,7 @@ def run(adb, serial, save):
     runner = None
     try:
         command = [*device, "shell", "am", "instrument", "-w", "-r", "-e", "suite", "cloudusb",
-                   "-e", "socket", name, "-e", "client", client_nonce,
+                   "-e", "socket", name, "-e", "client", client_nonce, "-e", "provider", "gemini" if gemini else "router",
                    "-e", "save", "yes" if save else "no", RUNNER]
         runner = subprocess.Popen(command, env=environment, stdin=subprocess.DEVNULL,
                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
@@ -174,10 +179,11 @@ def main():
     parser.add_argument("--serial", required=True, help="Serial of the attached USB phone.")
     parser.add_argument("--adb", default=default_adb, help="Path to the Android Debug Bridge executable.")
     parser.add_argument("--save", action="store_true", help="Save the credential in Pico after the check.")
+    parser.add_argument("--gemini", action="store_true", help="Provision the Google key separately, without starting capture.")
     args = parser.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", args.serial) or args.serial.startswith("sk-or-"):
         raise SmokeError("A valid USB device serial is required.")
-    summary = run(args.adb, args.serial, args.save)
+    summary = run(args.adb, args.serial, args.save, args.gemini)
     print(summary)
     return int(any(field.partition("=")[2] in {"false", "fail", "failed"} for field in summary.split()))
 

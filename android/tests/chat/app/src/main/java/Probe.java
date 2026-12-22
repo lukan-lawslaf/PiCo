@@ -23,7 +23,7 @@ public class Probe extends Instrumentation {
     private Bundle checks;
     private boolean compact, reverse, multi, baseline, mixed, holdout, planCheck;
     private String variant;
-    private boolean cancellation, routes, reading, upgrade, controls, english, model;
+    private boolean cancellation, routes, reading, panels, upgrade, controls, english, model;
     @Override public void onCreate(Bundle args) {
         checks=args==null?new Bundle():args;
         multi=args!=null && "multi".equals(args.getString("suite"));
@@ -46,6 +46,7 @@ public class Probe extends Instrumentation {
         contextCheck = args != null && "context".equals(args.getString("suite"));
         model = args != null && "model".equals(args.getString("suite"));
         english = args != null && "english".equals(args.getString("suite"));
+        panels = args != null && "panels".equals(args.getString("suite"));
         reading = args != null && "reading".equals(args.getString("suite"));
         upgrade = args != null && "upgrade".equals(args.getString("suite"));
         controls = args != null && "controls".equals(args.getString("suite"));
@@ -170,6 +171,64 @@ public class Probe extends Instrumentation {
         Bundle result = new Bundle();
         try {
             Context c = getTargetContext();
+            if ("catalog".equals(checks.getString("suite"))) {
+                ClassLoader loader=c.getClassLoader();
+                Class<?> settings=loader.loadClass("dev.pico.assistant.GeminiSettings");
+                java.lang.reflect.Constructor<?> ctor=settings.getDeclaredConstructor(android.content.Context.class);
+                ctor.setAccessible(true);
+                java.lang.reflect.Method key=settings.getDeclaredMethod("key");
+                key.setAccessible(true);
+                Class<?> models=loader.loadClass("dev.pico.assistant.GeminiModels");
+                java.lang.reflect.Method fetch=models.getDeclaredMethod("fetch",String.class);
+                fetch.setAccessible(true);
+                Object catalog=fetch.invoke(null,key.invoke(ctor.newInstance(c)));
+                Class<?> feature=loader.loadClass("dev.pico.assistant.GeminiModels$Purpose");
+                java.lang.reflect.Method choices=models.getDeclaredMethod("choices",feature);
+                choices.setAccessible(true);
+                for(Object purpose:feature.getEnumConstants())
+                    result.putString("listed_"+purpose,choices.invoke(catalog,purpose).toString());
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
+            if ("pico10".equals(checks.getString("suite"))) {
+                GeminiFixtureCheck.run(this,result);
+                GoogleStudioCheck.run(this,result);
+                LibraryCheck.run(this,result);
+                OfficeFilesCheck.run(this,result);
+                AgentCheck.run(this,result,false);
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
+            if ("dependent".equals(checks.getString("suite"))) {
+                AgentCheck.run(this,result,true,true);
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
+            if ("nemotron_steps".equals(checks.getString("suite"))) {
+                AgentCheck.run(this,result,true);
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
+            if ("gemini_wire".equals(checks.getString("suite"))) {
+                GeminiWireCheck.run(this,result);
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
+            if ("offline_bench".equals(checks.getString("suite"))) {
+                OfflineBench.run(c,result);
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
+            if ("online_ui".equals(checks.getString("suite"))) {
+                OnlineCheck.ui(this,result);
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
+            if ("online".equals(checks.getString("suite"))) {
+                OnlineCheck.run(this,result);
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
             if ("cloudusb".equals(checks.getString("suite"))) {
                 CloudUsb.run(this,result,checks);
                 finish(Activity.RESULT_OK,result);
@@ -182,6 +241,7 @@ public class Probe extends Instrumentation {
             }
             if ("copilot".equals(checks.getString("suite"))) {
                 CloudCheck.run(this,result);
+                OnlineCheck.policy(c,result);
                 PdfCheck.run(this,result);
                 LiveCheck.run(this,result);
                 finish(Activity.RESULT_OK,result);
@@ -245,6 +305,16 @@ public class Probe extends Instrumentation {
             if (upgrade) {
                 UpgradeCheck.run(c, result);
                 finish(Activity.RESULT_OK, result);
+                return;
+            }
+            if ("avatars".equals(checks.getString("suite"))) {
+                new ReadingCheck(this,result).avatarPreviews("yes".equals(checks.getString("motion")));
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
+            if (panels) {
+                new ReadingCheck(this,result).panels();
+                finish(Activity.RESULT_OK,result);
                 return;
             }
             if (reading) {

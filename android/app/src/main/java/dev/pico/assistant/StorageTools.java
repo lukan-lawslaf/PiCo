@@ -18,7 +18,7 @@ import org.json.JSONObject;
 
 final class StorageTools {
     static final ExecutorService WORK = Executors.newSingleThreadExecutor();
-    private static final int NOTIFICATION_REQUEST = 103;
+    private static final int NOTIFICATION_REQUEST = 104;
     private static final WeakHashMap<MainActivity, ReminderRequest> PERMISSIONS = new WeakHashMap<>();
     private static final String TAG = "PicoStorage";
 

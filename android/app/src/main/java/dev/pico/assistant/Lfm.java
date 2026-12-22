@@ -20,6 +20,10 @@ public final class Lfm {
             + "Give a useful explanation with specific facts. Skip greetings and offers of help. "
             + "If unsure, say so. You cannot perform device actions in this conversation.";
     private static boolean loaded;
+    // The APK and its pinned digest are immutable for this process lifetime.
+    private static File preparedMetadata;
+    private static final java.util.regex.Pattern SENTENCE_END =
+            java.util.regex.Pattern.compile("[.!?][”\"']?\\s+");
     private final Context app;
     private static final int INPUT_BUDGET=1024-96;
     private static final String ROUTE="Choose one label only. CHAT for conversation, explanations, hypothetical or negated actions. WORK for one clear device or personal assistant task with the required details. ASK for an incomplete or ambiguous action.";
@@ -39,6 +43,7 @@ public final class Lfm {
     // Only Cactus tokenizer and config files need real paths. The native loader
     // reads the much larger tensors directly from the signed APK.
     private File metadata() throws IOException {
+        if (preparedMetadata!=null) return preparedMetadata;
         AssetManager assets = app.getAssets();
         byte[] id = new byte[64];
         try (DataInputStream stream = new DataInputStream(assets.open("lfm-sha256.txt"))) {
@@ -60,7 +65,7 @@ public final class Lfm {
                 temp.delete();
             }
         }
-        return dir;
+        return preparedMetadata=dir;
     }
 
     private static JSONObject message(String role, String text) throws JSONException {
@@ -70,7 +75,7 @@ public final class Lfm {
     // The small offline decoder can exhaust its token budget mid-sentence.
     private static String finishSentence(String text) {
         if (text.matches("(?s).*[.!?…:。！？\"”’)]$") || text.length()<150 || text.contains("```")) return text;
-        java.util.regex.Matcher end=java.util.regex.Pattern.compile("[.!?][”\"']?\\s+").matcher(text);
+        java.util.regex.Matcher end=SENTENCE_END.matcher(text);
         int stop=0;
         while (end.find()) stop=end.end();
         return stop>text.length()/2 ? text.substring(0,stop).trim() : text;
@@ -159,12 +164,16 @@ public final class Lfm {
     }
 
     int countTokens(JSONArray messages) throws IOException {
+        return countTokens(messages.toString().getBytes(UTF_8));
+    }
+
+    private int countTokens(byte[] encoded) throws IOException {
         synchronized (Lfm.class) {
             if (!loaded) {
                 System.loadLibrary("pico_lfm");
                 loaded=true;
             }
-            int count=countPromptTokens(app.getAssets(),metadata().getAbsolutePath(),messages.toString().getBytes(UTF_8));
+            int count=countPromptTokens(app.getAssets(),metadata().getAbsolutePath(),encoded);
             if (count<0) throw new IOException("Could not count Cactus tokens");
             return count;
         }
@@ -173,8 +182,9 @@ public final class Lfm {
     private String generate(JSONArray messages) throws IOException, JSONException {
         byte[] bytes;
         synchronized (Lfm.class) {
-            if (countTokens(messages)>INPUT_BUDGET) throw new IOException("LFM context exceeded");
-            bytes = complete(app.getAssets(), metadata().getAbsolutePath(), messages.toString().getBytes(UTF_8));
+            byte[] encoded=messages.toString().getBytes(UTF_8);
+            if (countTokens(encoded)>INPUT_BUDGET) throw new IOException("LFM context exceeded");
+            bytes = complete(app.getAssets(), metadata().getAbsolutePath(), encoded);
         }
         if (bytes == null) throw new IOException("Cactus could not run LFM");
         JSONObject result = new JSONObject(new String(bytes, UTF_8));

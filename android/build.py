@@ -8,6 +8,7 @@ import struct
 import subprocess
 import tempfile
 import zipfile
+import urllib.request
 
 root = Path(__file__).resolve().parent
 src = root / "app/src/main"
@@ -17,6 +18,33 @@ sdk = Path(os.getenv("ANDROID_HOME") or os.getenv("ANDROID_SDK_ROOT") or
 tools = sdk / "build-tools/36.0.0"
 framework = sdk / "platforms/android-36/android.jar"
 jdk = Path(os.environ["JAVA_HOME"]) / "bin" if os.getenv("JAVA_HOME") else None
+
+# Immutable inputs. No provider settings or credentials are read at build time.
+LIVE_LIBS = {
+    "org/java-websocket/Java-WebSocket/1.6.0/Java-WebSocket-1.6.0.jar":
+        "eae29213e4f16515639c28957200f011b3967fffcada1962cf0255d24919c22f",
+    "org/slf4j/slf4j-api/2.0.13/slf4j-api-2.0.13.jar":
+        "e7c2a48e8515ba1f49fa637d57b4e2f590b3f5bd97407ac699c3aa5efb1204a9",
+    "org/slf4j/slf4j-nop/2.0.13/slf4j-nop-2.0.13.jar":
+        "8962a107b4a8bdf80b6c17e470cd3614ad3329643833ff5cf0c60c7dce9deaac",
+}
+
+
+def live_dependencies():
+    cache = root / "build/deps"
+    cache.mkdir(parents=True, exist_ok=True)
+    for artifact, digest in LIVE_LIBS.items():
+        path = cache / Path(artifact).name
+        if path.is_file():
+            data = path.read_bytes()
+        else:
+            with urllib.request.urlopen("https://repo.maven.apache.org/maven2/" + artifact, timeout=30) as response:
+                data = response.read(2 * 1024 * 1024)
+        if hashlib.sha256(data).hexdigest() != digest:
+            raise SystemExit("Unexpected dependency digest for " + path.name)
+        if not path.exists():
+            path.write_bytes(data)
+        yield path
 
 
 def run(cmd, *args):
@@ -92,18 +120,28 @@ def build(lite, english=False):
             raise SystemExit("Run setup_lfm.py first or use --lite for parser-only tests.")
         run(tools / "aapt2", "compile", "--dir", src / "res", "-o", stage / "res.zip")
         run(tools / "aapt2", "link", "-o", base, "--manifest", src / "AndroidManifest.xml",
-            *(["--replace-version", "--version-name", "0.8-english-copilot"] if english else []),
+            *(["--replace-version", "--version-name", "0.16-english-avatars"] if english else []),
             "-I", framework, "--java", stage, stage / "res.zip")
-        run("javac", "-encoding", "UTF-8", "--release", "8", "-classpath", framework,
+        deps = list(live_dependencies()) if src == root / "app/src/main" else []
+        run("javac", "-encoding", "UTF-8", "--release", "8", "-classpath", os.pathsep.join(map(str, [framework, *deps])),
             "-d", classes, *sorted((src / "java").rglob("*.java")), *stage.rglob("R.java"))
         jar = stage / "classes.jar"
         with zipfile.ZipFile(jar, "w") as z:
             for path in sorted(classes.rglob("*.class")):
                 z.write(path, path.relative_to(classes))
+            for dep in deps:
+                with zipfile.ZipFile(dep) as archive:
+                    for name in archive.namelist():
+                        if name.endswith(".class") and not name.startswith("META-INF/") and name != "module-info.class":
+                            z.writestr(name, archive.read(name))
         run("java", "-cp", tools / "lib/d8.jar", "com.android.tools.r8.D8",
             "--lib", framework, "--min-api", "26", "--output", dex, jar)
         with zipfile.ZipFile(base, "a") as apk:
             apk.write(dex / "classes.dex", "classes.dex", zipfile.ZIP_DEFLATED)
+            if deps:
+                apk.writestr("META-INF/services/org.slf4j.spi.SLF4JServiceProvider",
+                             "org.slf4j.nop.NOPServiceProvider\n")
+                apk.write(src / "assets/live-notices.txt", "assets/live-notices.txt", zipfile.ZIP_DEFLATED)
             if not lite:
                 apk.write(model, "assets/needle3.cact")
                 apk.write(mirage, "assets/mirage.cact")

@@ -1,5 +1,78 @@
 # Pico English 1K verification
 
+## Avatar rendering and upgrade · 0.16
+
+CMF Phone 2 Pro · `0.16-english-avatars` · code 17 · 301,118,752 bytes. The APK installed over 0.15 matched the signed development APK SHA-256 `d07142847d09ebd859491dc25bc206d7af1ebb5a9e2be7c93b396e6ee40e9e3b`. The build passed alignment and v2/v3 signature checks.
+
+The [avatar test](../chat/app/src/main/java/ReadingCheck.java) ran on an emulator. It checked all five previews, verified that previewing leaves Home unchanged, and saved and applied Earth. Motion checks covered blinks, movement outside the eyes, Ghost's stationary crown and Earth's 12-second lunar orbit. Five enlarged poses each were inspected for Black Hole, Mystic and Ghost. [View the picker](../../../docs/avatars-0.16.png).
+
+Run the following with the app and [test helper](../../README.md#pico-english-test-build) installed on a test device.
+
+```powershell
+adb shell am instrument -w -e suite avatars dev.pico.assistant.check/.Probe
+```
+
+These checks cover the avatar UI and the installed package. The routing, memory and provider results below belong to their listed builds.
+
+## Backgrounds and model controls · 0.12
+
+CMF Phone 2 Pro · `0.12-english-scenes` · code 13 · 300,595,028 bytes. The installed APK matched development APK SHA-256 `b179c8e2a30a00816c7cb2bea03ddacc7104beec52bf75a06691466f9f31b7e3`.
+
+- The [background picker](../../../docs/backgrounds-0.12.png) contains five WebPs totaling 785,616 bytes plus Valley. The signed APK grew by 791,188 bytes (0.26%) over the 299,803,840-byte procedural 0.12 build. The full-resolution originals and test previews are outside the APK.
+- The phone rendered [Pixel on Home](../../../docs/pixel-0.12.png) and [Dither during the intro](../../../docs/dither-0.12.png). The custom background check used a synthetic content URI and an isolated directory to verify preview, WebP storage, reload and removal. No personal photo was required.
+- A read-only Android 16 emulator running the same UI without the bundled models verified the timed transition from Valley to Pixel, three different intro images, and six-line replies over all five new scenes. The hardware graphics run confirmed that the first launch completed the welcome, the next launch opened Home directly and all 85 lines of a long reply were reachable. Interruptions on the CMF prevented an uninterrupted timer measurement on that device.
+- The controls, copilot and pico10 suites passed on the CMF. They exercised the model settings, all five OpenRouter efforts, custom API isolation, Gemini request formats, document exports, saved chat operations, phone action review boundaries and attachment handling.
+- A metadata-only Google catalog check with the saved key returned 7 Live, 16 Search and 8 image candidates after filtering by methods and model family. Availability can change. No paid generation or Live stream was used to establish project access.
+
+## Home and welcome · 0.11
+
+CMF Phone 2 Pro · `0.11-english-orbit` · code 12 · 299,773,448 bytes. The installed APK and the signed development build matched SHA-256 `f13a688430c9d43f1c244d9952f97d16dd78f0b6cdbd7f1566b6c9d595b1c7bf`.
+
+- The reading suite exercised the welcome, Back dismissal, a first launcher open with automatic completion and a second launch straight to home. It restored the initial welcome preference.
+- The synthetic draft used the full-width editor. The reply cleared the moving avatar. All 85 lines of the overflow fixture were reachable, and the next short answer reset the scroll position.
+- Controls verified attachment removal, the review toggle, mismatched arguments and foreground time and date readings. These tests did not call cloud providers.
+- [Intro](../../../docs/intro-0.11.png) · [Home](../../../docs/home-0.11.png) · [Draft](../../../docs/editor-0.11.png) · [Reply](../../../docs/reply-0.11.png). These are renders of Pico's own view tree on the phone, without the system keyboard or status icons.
+
+## Phone actions, Auto and Gemini integration · 0.10
+
+CMF Phone 2 Pro · `0.10-english-live` · code 11 · 299,779,736 bytes. Installed and local SHA-256 matched at `905e9ab110958b1d61252066cd4e10ebdb5427c3f0a240c83ef269e89b146157`. Neither saved key appeared in the 176 decompressed APK entries. Removed the separate test APK and verified a cold launch of Pico.
+
+| Check | Result and scope |
+| --- | --- |
+| `dependent` | Twice, the free Nemotron model requested the date and time and used the actual Android readings to create a note. The instrumentation harness verified the saved content and rolled back the test transaction. This exercised the model and executor, without voice input. |
+| `nemotron_steps` | The same provider selected battery, volume and storage. With synthetic results it calculated the expected 55-point difference. |
+| `online_ui` | **Blocked**. The composer routed the generated worksheet to `nvidia/nemotron-3.5-super-vl:free`. The provider returned HTTP 503 twice with diagnostics enabled. No answer or phone action. The historical 0.9 pass below does not validate this build. |
+| `pico10`, `controls` | Seven device readings, validation boundaries, permission and review gates, local chat search and management, Office round trips and attachment removal passed. Device actions enabled. Auto showed Online. No physical network interruption tested. |
+| `copilot`, `reading`, `context` | Online history limits, provider credential isolation, simulated speech transitions, six-page PDF, scrolling through 85 lines and local context selection passed. |
+| Gemini Live and Studio | Confirmed the Google model listing and encrypted credential provisioning. Only fixtures exercised Live setup, media events, interruptions, tool cancellation and Studio responses. No real Google Live, search or image session. Automatic approval review blocked a live API test because billing could not be ruled out. |
+
+### Offline measurements on this phone
+
+| Isolated benchmark | 0.9 | 0.10 final |
+| --- | ---: | ---: |
+| Needle cold pair | 8.02 s | 7.72 s |
+| Needle warm pair median | 354 ms | 258 ms |
+| LFM cold | 2.27 s | 1.42 s |
+| LFM warm median | 1,175 ms | 858 ms |
+| Both loaded, process PSS | 481,146 KiB | 480,804 KiB |
+| After release, process PSS | 234,134 KiB | 234,208 KiB |
+
+Warm Needle measures both registry orders across 12 pairs. These are local synthetic runs, not end-to-end voice latency. Timing varies across runs. The final loaded process used about 470 MiB, above the original 450 MB RAM target. See the [0.10 guide](../../../docs/pico-010.md) for action limits and review settings.
+
+## Direct online vision and multilingual chat · 0.9
+
+CMF Phone 2 Pro · `0.9-english-vision` · code 10. Local and installed APK SHA-256 matched at `4f9a9e04ffd6632edb7c26fc1241381aa497ed328a2e7dbad694145ea2ad937c`. The online checks used the saved OpenRouter credential and generated fixtures with `nvidia/nemotron-3.5-super-vl:free`.
+
+| Check | Observed on the installed build |
+| --- | --- |
+| `online_ui` | Cancel preserved the attachment draft. Sending through the composer displayed the expected worksheet code, area and vision badge. The provider reported 239 reasoning tokens. |
+| `online` image | Read IMG-5MC5P and calculated 13 × 7 = 91 cm². The provider reported 288 reasoning tokens. |
+| Text follow-up | Recalled the code and area in Hindi with one preceding exchange and no image resend. The provider reported 596 reasoning tokens. |
+| PDF input | Read PDF-VKEFP from the rendered first page. The provider reported 67 reasoning tokens. |
+| `copilot` | Passed history eviction by count and character limit, tool isolation, endpoint validation, Keystore binding, simulated voice turns, PDF picker intent and six-page export rendering. |
+
+These fixtures verify routing and a small set of answers. They do not measure general accuracy on handwritten questions or complex diagrams. Hindi microphone recognition and spoken output were not tested. The test helper was removed after verification.
+
 ## Optional online mode and live voice · 0.8
 
 CMF Phone 2 Pro · `0.8-english-copilot` · signed and installed APK SHA-256 `60aaab025d619ce44db381b3b58d8ba91af08d6afe202357006ca0da42ebb904`. The ignored developer environment file and key were absent from all APK entries.
@@ -8,12 +81,14 @@ CMF Phone 2 Pro · `0.8-english-copilot` · signed and installed APK SHA-256 `60
 | --- | --- |
 | Synthetic desktop requests | Nemotron returned chat text and a single ten-second timer call. Decider accepted a matching ten-second proposal and rejected a sixty-second mismatch. |
 | Android USB smoke | Real Nemotron chat, exact ten-second timer arguments and Decider approval passed. No timer was started. The key survived an app update, decrypted successfully and could not be reused on a different base. Online mode stayed off. |
-| Cloud document | Nemotron proposed a gravity lesson using `create_pdf`. Decider allowed it. The first review test ran with the screen locked and no dialog appeared. |
+| Cloud document | The initial synthetic request passed Decider but the phone was locked. On the unlocked phone, a fresh request in the online UI opened Review PDF. Choosing Downloads saved `Pico Gravity Test.pdf` (21,254 bytes). The retrieved file matched the phone's SHA-256 and rendered with the full title and paragraph visible. |
 | Local PDF | Picker intent verified. All six pages of synthetic text rendered with nonblank content in Android PdfRenderer. No personal document was written. |
-| Live voice | Simulated ASR and playback verified turn order, duplicate suppression, silence limit, timeout, stopping, stale callbacks and long TTS chunks. The phone reported one installed English speech pack and 21 offline English voices. Microphone capture and audible output were not tested. |
+| Live voice | Simulated callbacks verified turn order, duplicate suppression, silence limit, timeout, stopping, stale callbacks and long TTS chunks. The phone reported one installed English speech pack and 21 offline English voices. The subsequent live test used the phone microphone and speaker with online chat and device actions off. Both spoken answers were audible. |
 | Offline mode | Disabling device actions survived activity restart, routed simulated dictation to LFM chat, and re-enabling restored shortcuts. |
 
-These are smoke checks. They do not establish accuracy across the full registry, other providers, or live speech conditions.
+During the live test the first transcript included an extra leading “France” and the answer correctly identified Paris. After playback the microphone reopened automatically. The second transcript was “What is 2 + 3” and the spoken answer was “2 plus 3 is 5.” The listener confirmed both replies were clear. Saying “Stop live” produced another chat turn. Use the on-screen Stop live control to end a session. Pico returned to Tap to talk with no active recording.
+
+These are smoke checks. They do not establish accuracy across the full registry, other providers or different speech conditions.
 
 ## Earlier 42-tool build with chat-only mode
 

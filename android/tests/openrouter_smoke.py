@@ -43,7 +43,7 @@ def run():
     for task, query in [("chat", "Explain gravity to a child in one sentence."),
                         ("timer", "Start a timer for 10 seconds.")]:
         result = request("chat/completions", dict(model=model, tools=tools, tool_choice="auto",
-                         max_tokens=512, reasoning={"enabled": False},
+                         max_tokens=8192, reasoning={"enabled": True, "exclude": True},
                          messages=[{"role": "user", "content": query}]))
         if not result:
             passed.append(False)
