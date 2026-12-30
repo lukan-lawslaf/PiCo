@@ -103,9 +103,19 @@ final class LivePanel {
         add(privacy, label("Audio and shared camera or screen images go to Google Gemini using your saved API key. Device action results may also be shared. API usage may incur charges.", 14, MUTED, false));
         space(privacy, 8);
         String action = toolsEnabled()
-                ? "Phone actions are enabled. Pico asks for review when needed. Finish app handoffs yourself."
-                : "Phone actions are disabled. You can still ask questions and get guidance.";
+                ? (DeviceStep.reviewLive(a) ? "Pico will ask before each Live action." :
+                   "Live can act automatically, including while sharing your camera or screen. Finish calls and messages yourself. Change Live review in Settings.")
+                : !a.getPreferences(0).getBoolean("needle_enabled",true)? "Phone actions are off. Enable Device actions in Settings.":"Phone actions are off. Enable Allow tool proposals in your chat provider settings.";
         add(privacy, label(action, 14, MUTED, false));
+        String operator=OperatorApps.enabled(a);
+        if(toolsEnabled() && !operator.isEmpty()){
+            space(privacy,8);
+            add(privacy,label("Phone operator · "+operator+". Live can read visible labels from this app and send them to Google, including in voice mode.",14,ACCENT,false));
+        }
+        if(toolsEnabled() && OperatorApps.rowsEnabled(a)){
+            space(privacy,8);
+            add(privacy,label("WhatsApp · Live can open a chat by its visible position. This may mark it read. Screen sharing can show Google the conversation.",14,ACCENT,false));
+        }
         space(privacy, 8);
         add(privacy, label("Sessions end after 10 minutes, when the display turns off, or if the connection is lost. Stop anytime from the panel or notification.", 14, MUTED, false));
         add(panel, privacy);
@@ -316,7 +326,7 @@ final class LivePanel {
         statusRow.addView(clock, WRAP, WRAP);
         add(panel, statusRow);
         space(panel, 8);
-        add(panel, label(service.model, 13, MUTED, false));
+        add(panel, label(service.model+" · "+service.actionStatus(), 13, MUTED, false));
         space(panel, 12);
 
         review = column();
@@ -458,7 +468,7 @@ final class LivePanel {
         if (!transcript.equals(lastTranscript)) {
             boolean follow = !transcriptScroll.canScrollVertically(1);
             lastTranscript = transcript;
-            captions.setText(transcript.trim().isEmpty() ? "Start speaking when the session is ready." : transcript);
+            ReplyText.bind(captions,transcript.trim().isEmpty() ? "Start speaking when the session is ready." : transcript,false);
             if (follow) transcriptScroll.post(() -> {
                 if (transcriptScroll != null && captions != null)
                     transcriptScroll.scrollTo(0, Math.max(0, captions.getHeight() - transcriptScroll.getHeight()));
@@ -479,7 +489,7 @@ final class LivePanel {
             add(panel, label("Session captions", 14, MUTED, true));
             space(panel, 8);
             TextView transcript = label(lastTranscript, 15, TEXT, false);
-            transcript.setTextIsSelectable(true);
+            ReplyText.bind(transcript,lastTranscript,false);
             transcript.setPadding(dp(14), dp(14), dp(14), dp(14));
             transcript.setBackground(Panels.rounded(a, CARD, 18));
             add(panel, transcript);

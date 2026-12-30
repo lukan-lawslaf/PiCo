@@ -132,12 +132,27 @@ final class OnlineCheck {
         Object online=ctor.newInstance(c,BASE,MODEL,true,true,true);
         Method remember=method(type,"remember",String.class,String.class);
         Method req=method(type,"request",String.class,boolean.class,JSONArray.class,String.class);
+        Method failure=method(type,"rememberFailure",String.class,String.class);
+        failure.invoke(online,"Start the track then switch apps","Decider blocked both actions.");
+        String saved=(String)method(type,"snapshot").invoke(online);
+        method(type,"restore",String.class).invoke(online,saved);
+        JSONArray retry=((JSONObject)req.invoke(online,"What issue came?",false,null,"text")).getJSONArray("messages");
+        check(retry.length()==3 && retry.getJSONObject(1).getString("content").contains("Decider blocked both actions.") && "assistant".equals(retry.getJSONObject(1).getString("role")),"lost failed turn");
+        Object document=ctor.newInstance(c,BASE,MODEL,true,true,true);
+        method(type,"document",String.class).invoke(document,"Summarize");
+        failure.invoke(document,"Summarize SECRET_BODY","Timeout");
+        String safe=(String)method(type,"snapshot").invoke(document);
+        check(safe.contains("Summarize") && !safe.contains("SECRET_BODY"),"document leaked through failed turn");
+        out.putBoolean("failed_turn_restored",true);
         for(int i=0;i<27;i++) remember.invoke(online,"question"+i,"answer"+i);
         JSONObject body=(JSONObject)req.invoke(online,"hello",false,null,"text");
         JSONArray messages=body.getJSONArray("messages");
         check(messages.length()==42 && "question7".equals(messages.getJSONObject(1).getString("content"))
                 && "answer26".equals(messages.getJSONObject(40).getString("content")),"20 complete exchanges");
-        check(body.getInt("max_tokens")==8192 && body.getJSONArray("tools").length()==52,"text tools and budget");
+        boolean web=c.getSharedPreferences("exa",0).getBoolean("automatic",true);
+        check(body.getInt("max_tokens")==8192 && body.getJSONArray("tools").length()==(web?53:52),"text tools and budget");
+        JSONObject voice=(JSONObject)req.invoke(online,"hello",true,null,"text");
+        check(voice.getJSONArray("tools").length()==52,"manual speech unexpectedly offered web checks");
         JSONArray images=new JSONArray().put("data:image/png;base64,AAAA");
         JSONObject visual=(JSONObject)req.invoke(online,"hello",false,images,"image");
         check(!visual.has("tools") && !visual.has("tool_choice"),"attachment offered phone actions");
@@ -214,8 +229,9 @@ final class OnlineCheck {
             main(test,()->{
                 String trace=(String)field(a,"lastRoute");
                 out.putString("ui_trace",trace);
-                String answer=((android.widget.TextView)field(a,"note")).getText().toString();
-                String badge=((android.widget.TextView)field(a,"origin")).getText().toString();
+                String answer=((android.widget.TextView)RouteCheck.method(a.getClass(),"currentAnswer").invoke(a)).getText().toString();
+                java.util.List<?> badges=(java.util.List<?>)field(a,"sources");
+                String badge=badges.get(badges.size()-1).toString();
                 out.putString("ui_badge",badge);
                 out.putString("ui_synthetic_result",answer.substring(0,Math.min(220,answer.length())));
                 check(trace.contains(" → image") && !trace.contains("Mirage"),"wrong model route");

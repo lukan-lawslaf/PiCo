@@ -20,8 +20,44 @@ import java.util.Date;
 final class DeviceStep {
     static final int READ=0, ROUTINE=1, REVIEW=2, HANDOFF=3;
     static final String PREFS="agent";
-    static final String REVIEW_ALL="review_all", EXTRA="review_extra";
+    static final String REVIEW_ALL="review_all", EXTRA="review_extra", LIVE_REVIEW="review_live";
+    static boolean reviewLive(Context c) {
+        return c.getSharedPreferences(PREFS,0).getBoolean(LIVE_REVIEW,false);
+    }
+    static String title(ToolCall call) {
+        switch(call.name){
+            case "inspect_app":return "Inspect "+call.args.optString("app");
+            case "play_music":return "Play "+call.args.optString("query");
+            case "navigate_phone":return "Navigate · "+call.args.optString("action");
+            case "open_app":return "Open "+call.args.optString("app");
+            case "tap_control":return "Tap control";
+            case "scroll_controls":return "Scroll "+call.args.optString("direction");
+            case "fill_search":return "Fill search field";
+            case "open_whatsapp_row":return "Open WhatsApp chat "+call.args.optInt("position");
+            case "open_instagram_reels":return "Open Instagram Reels";
+            default:
+                String name=call.name.replace('_',' ');
+                return Character.toUpperCase(name.charAt(0))+name.substring(1);
+        }
+    }
+    static boolean opensPlayer(ToolCall[] steps){
+        if(steps==null || steps.length!=2 || !"open_app".equals(steps[0].name)
+                || !"play_music".equals(steps[1].name))return false;
+        String app=steps[1].args.optString("app","").trim();
+        String launch=steps[0].args.optString("app").trim();
+        return !launch.isEmpty() && (app.isEmpty() || app.equalsIgnoreCase(launch));
+    }
+    // Both calls have passed validation. A single targeted playback intent also opens the player.
+    static ToolCall targetedPlay(ToolCall[] steps)throws org.json.JSONException{
+        if(!opensPlayer(steps))throw new org.json.JSONException("Mismatched player");
+        return new ToolCall("play_music",new JSONObject(steps[1].args.toString()).put("app",steps[0].args.optString("app")));
+    }
+    static boolean musicThenApp(ToolCall[] steps){
+        return steps.length==2 && "play_music".equals(steps[0].name) && "open_app".equals(steps[1].name)
+                && !steps[0].args.optString("app").trim().isEmpty();
+    }
     static int kind(String name) {
+        if(OperatorScreen.tool(name))return OperatorScreen.OPEN.equals(name)?READ:ROUTINE;
         switch(name) {
             case "get_time": case "get_date": case "get_timer_status": case "get_battery":
             case "get_volume": case "get_brightness": case "get_storage": case "get_network":
@@ -34,23 +70,25 @@ final class DeviceStep {
     static boolean liveSupported(String name) {
         if(kind(name)!=HANDOFF) return true;
         switch(name) {
-            case "open_app": case "open_settings": case "set_alarm": case "open_whatsapp_chat":
+            case "navigate_phone": case "open_app": case "open_settings": case "set_alarm": case "open_whatsapp_chat":
             case "dial_contact": case "draft_message": case "draft_email": case "show_map":
             case "navigate_to": case "set_reminder": case "create_event": case "open_website":
-            case "play_music": case "control_music": case "toggle_flashlight": return true;
+            case "play_music": case "control_music": case "toggle_flashlight": case "open_instagram_reels": return true;
             default:return false;
         }
     }
     static boolean review(ToolCall call,boolean visual,boolean reviewAll,boolean extra) {
         int kind=kind(call.name);
         if(reviewAll) return true;
+        if(ChatRows.TOOL.equals(call.name))return extra;
         if(kind==READ) return false;
         if(visual) return true;
         if(kind==ROUTINE) return false;
         if("set_volume".equals(call.name)) return extra || call.args.optInt("percent")>65;
         switch(call.name) {
-            case "open_app": case "open_settings": case "show_map": case "set_theme":
-            case "control_music": case "play_music": case "toggle_flashlight": return extra;
+            case "open_app": case "open_instagram_reels": case "play_music": case "control_music":
+            case "navigate_phone": return false;
+            case "open_settings": case "show_map": case "set_theme": case "toggle_flashlight": return extra;
             default: return true;
         }
     }
@@ -78,10 +116,23 @@ final class DeviceStep {
     static final class Outcome {
         final boolean ok;
         final String message;
+        String launchPackage="";
+        private JSONObject observation;
         Outcome(boolean ok,String message) { this.ok=ok;this.message=message; }
         static Outcome done(String value){ return new Outcome(true,value); }
+        static Outcome launched(String pkg,String value){
+            Outcome outcome=done(value);
+            outcome.launchPackage=pkg;
+            return outcome;
+        }
         static Outcome fail(String value){ return new Outcome(false,value); }
+        static Outcome screen(String status,org.json.JSONArray rows)throws org.json.JSONException{
+            Outcome o=done("Phone operator · "+status.replace('_',' ')+" · "+rows.length()+" visible items");
+            o.observation=new JSONObject().put("status",status).put("controls",rows);
+            return o;
+        }
         JSONObject json() {
+            if(observation!=null)return observation;
             try { return new JSONObject().put("status",ok?"completed":"failed").put("result",message); }
             catch(Exception impossible) { throw new AssertionError(impossible); }
         }

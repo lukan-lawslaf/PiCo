@@ -1,0 +1,3 @@
+<resources>
+    <string name="operator_description">Pico can verify app launches, use Back, Home and Recents, and scroll the foreground app. Local playback checks supported players and taps matching tracks. If you enable online control of a selected app, Pico can share its visible labels with your AI provider, tap controls and fill search fields. WhatsApp navigation uses positions and can mark chats as read. Tap Stop to end a task.</string>
+</resources>

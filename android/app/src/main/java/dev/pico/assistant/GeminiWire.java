@@ -337,7 +337,7 @@ final class GeminiWire {
         if (accepting()) {
             if (backgroundThinking) {
                 String state = content.optString("interactionStatus");
-                if ("IDLE".equals(state)) listener.turnComplete();
+                if ("IDLE".equals(state) || (state.isEmpty() && content.optBoolean("turnComplete"))) listener.turnComplete();
                 else if ("IN_PROGRESS".equals(state) && content.optBoolean("turnComplete")) listener.thinking();
             } else if (content.optBoolean("turnComplete")) listener.turnComplete();
         }

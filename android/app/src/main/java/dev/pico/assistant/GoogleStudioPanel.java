@@ -12,11 +12,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
-import android.text.SpannableString;
-import android.text.Spanned;
 import android.text.InputType;
-import android.text.method.LinkMovementMethod;
-import android.text.style.ClickableSpan;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -36,8 +32,6 @@ import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /** Explicit, independent Google Search and image workflows. UI methods run on the main thread. */
 final class GoogleStudioPanel {
@@ -104,7 +98,7 @@ final class GoogleStudioPanel {
             refresh = button("Refresh available models", false, () -> refreshModels(this));
             status = label("");
             status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-            review = button("Review request", true, () -> confirm(this));
+            review = button(mode==SEARCH?"Search with Google":"Review request", true, () -> confirm(this));
             model.onChange(() -> {
                 preference = model.value();
                 configureEffort(this);
@@ -119,6 +113,17 @@ final class GoogleStudioPanel {
         }
 
         GeminiModels.Purpose purpose() { return mode == SEARCH ? GeminiModels.Purpose.SEARCH : GeminiModels.Purpose.IMAGE; }
+    }
+
+    void checkQuestion(String question) {
+        if(!alive() || !dialogs.isEmpty())return;
+        if(!new GeminiSettings(activity).saved()){
+            new GeminiConfigDialog(activity).show(()->checkQuestion(question));
+            return;
+        }
+        showForm(SEARCH);
+        form.prompt.setText(question);
+        form.prompt.setSelection(question.length());
     }
 
     private void showForm(int mode) {
@@ -139,9 +144,14 @@ final class GoogleStudioPanel {
         if (mode == EDIT) {
             body.addView(current.attachment);
         }
+        if(mode==SEARCH) body.addView(button("Open Google in browser",false,()->{
+            String q=current.prompt.getText().toString().trim();
+            if(q.isEmpty()){current.prompt.requestFocus();toast("Enter a search query first.");return;}
+            openWeb("https://www.google.com/search?q="+Uri.encode(q));
+        }));
         body.addView(label(mode == SEARCH ? "Search query" : "Image prompt"));
         body.addView(current.prompt);
-        body.addView(label(mode == EDIT
+        body.addView(label(mode == SEARCH ? "Search sends this query and any links in it to Google. Use public links only." : mode == EDIT
                 ? "Your prompt and selected image will be sent to Google only after you confirm."
                 : "Your prompt will be sent to Google only after you confirm."));
         body.addView(label("Catalog availability alone does not guarantee quota or billing access."));
@@ -237,9 +247,11 @@ final class GoogleStudioPanel {
         if (prompt.isEmpty()) { current.prompt.setError("Enter your prompt"); return; }
         if (current.catalog == null || !current.catalog.contains(current.purpose(), model)) { toast("Choose a verified Gemini model first."); return; }
         if (current.mode == EDIT && image == null) { toast("Choose the image to edit first."); return; }
-        String payment = current.mode == SEARCH
-                ? "Grounded search may use billable requests depending on your Google project and selected model."
-                : "This generates a paid image and may incur charges. Check your Google project before continuing.";
+        if(current.mode==SEARCH){
+            if(active==null)submit(current,model,effort,prompt,null);
+            return;
+        }
+        String payment = "This generates a paid image and may incur charges. Check your Google project before continuing.";
         Dialog confirm = new Dialog(activity);
         LinearLayout shell = sheet(confirm, "Review request");
         LinearLayout details = Panels.box(activity, false);
@@ -316,12 +328,10 @@ final class GoogleStudioPanel {
         showResult.run();
     }
 
-    private void showSearch(String answer, String suggestions) {
+    void showSearch(String answer, String suggestions) {
         LinearLayout body = column();
         TextView response = label("");
-        response.setText(linkSources(answer));
-        response.setTextIsSelectable(true);
-        response.setMovementMethod(LinkMovementMethod.getInstance());
+        ReplyText.bind(response,answer,true);
         body.addView(response);
         final WebView widget;
         if (suggestions != null && !suggestions.isEmpty()) {
@@ -343,25 +353,8 @@ final class GoogleStudioPanel {
             widget.loadDataWithBaseURL(null, suggestions, "text/html", "UTF-8", null);
             body.addView(widget, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(128)));
         } else widget = null;
-        display(alert().setTitle("Google Search results").setView(scroll(body))
+        display(alert().setTitle(suggestions==null?"Web sources":"Google Search results").setView(scroll(body))
                 .setPositiveButton("Done", null), () -> { if (widget != null) widget.destroy(); });
-    }
-
-    private SpannableString linkSources(String answer) {
-        SpannableString text = new SpannableString(answer);
-        int sources = answer.lastIndexOf("\n\nSources\n");
-        if (sources >= 0) {
-            Matcher matcher = Pattern.compile("(?im)^https://[^\\s]+$").matcher(answer);
-            matcher.region(sources, answer.length());
-            while (matcher.find()) {
-                String url = GoogleStudio.safeWebUrl(matcher.group());
-                if (url == null) continue;
-                text.setSpan(new ClickableSpan() {
-                    @Override public void onClick(View view) { openWeb(url); }
-                }, matcher.start(), matcher.end(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            }
-        }
-        return text;
     }
 
     private void openWeb(String value) {

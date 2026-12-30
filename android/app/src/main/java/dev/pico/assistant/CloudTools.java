@@ -11,8 +11,16 @@ final class CloudTools {
     static final int LIMIT=6;
     final JSONArray definitions=new JSONArray();
     final HashMap<String,JSONObject> schemas=new HashMap<>();
+    final String operator,player;
+    final boolean chatRows,reels,localPlayback,navigation;
+    final JSONArray screenTools=new JSONArray();
 
     CloudTools(Context c) throws Exception {
+        chatRows=OperatorApps.rowsEnabled(c);
+        localPlayback=OperatorApps.localPlayback(c);
+        navigation=PhoneOperator.connected();
+        player=OperatorApps.defaultPlayer(c);
+        reels=c.getPackageManager().getLaunchIntentForPackage("com.instagram.android")!=null;
         ByteArrayOutputStream buffer=new ByteArrayOutputStream();
         try(InputStream s=c.getAssets().open("tools.json")) {
             byte[] tmp=new byte[4096];
@@ -24,6 +32,14 @@ final class CloudTools {
             JSONObject f=raw.getJSONObject(i);
             f.remove("family"); f.remove("triggers");
             String name=f.getString("name");
+            if(name.equals("open_app"))f.put("description","Launch an app only. For a task inside an app use the relevant dedicated tool instead.");
+            if(name.equals("open_whatsapp_chat"))f.put("description","Open a named WhatsApp contact. Requires a contact name, never a row position.");
+            if(name.equals("play_music")) {
+                f.put("description","Request a song, artist or genre in a music app. Include app when named. This opens the app itself. Do not also launch the player separately. For a request to then open a DIFFERENT app, submit both calls together in order."+
+                        (player.isEmpty()?"":" Default player: "+player+(localPlayback?". Checks stay on the phone.":". Pico can return visible playback or search controls.")));
+                f.getJSONObject("parameters").getJSONObject("properties").put("app",new JSONObject()
+                        .put("type","string").put("description","Explicitly requested music app name, if any."));
+            }
             if(name.equals("send_message")) f.put("description","Open a text draft only. The user must send it.");
             if(name.equals("emergency_sos")) f.put("description","Show a prompt to open an empty dialer. Cannot make a call or alert emergency services.");
             if(name.equals("take_screenshot")) f.put("description","Save a screenshot of the Pico window only.");
@@ -41,11 +57,52 @@ final class CloudTools {
         extra("navigate_to","Show directions to a named destination in the map app. User starts navigation.","place");
         extra("draft_email","Open an email draft. Never sends. Use a single explicit email address.","recipient","subject","text");
         extra("create_document","Create a document, spreadsheet or slides for the user to save. Use Markdown headings for sections and a table for spreadsheets.","format","title","text");
+        operator=OperatorApps.enabled(c);
+        if(navigation){
+            extra("navigate_phone","Navigate Android on explicit request. Home, Back or Recents work across apps. Scroll the active app up or down. Use alone.","action");
+            schemas.get("navigate_phone").getJSONObject("properties").getJSONObject("action")
+                    .put("enum",new JSONArray(new String[]{"home","back","recents","scroll_up","scroll_down"}));
+        }
+        if(reels)extra("open_instagram_reels","Open the Instagram Reels viewer directly in the installed Instagram app. Use alone for viewing a reel.");
+        if(chatRows)add(rowDefinition());
+        if(!operator.isEmpty()){
+            int start=definitions.length();
+            extra(OperatorScreen.OPEN,"Open or refresh "+operator+" and return its visible controls. Call alone first.","app");
+            extra(OperatorScreen.TAP,"Tap one labeled navigation or playback control by latest target ID. Call alone.","target");
+            extra(OperatorScreen.SCROLL,"Scroll a listed scroll target up or down. Call alone.","target","direction");
+            extra(OperatorScreen.SEARCH,"Fill one listed search box with the user's search text. Does not submit.","target","text");
+            for(int i=start;i<definitions.length();i++)screenTools.put(definitions.get(i));
+        }
+    }
+    static JSONObject rowDefinition()throws JSONException{
+        JSONObject position=new JSONObject().put("type","integer").put("minimum",1).put("maximum",20)
+                .put("description","The requested visible chat position, starting at 1, excluding Archived and filters.");
+        return new JSONObject().put("name",ChatRows.TOOL)
+                .put("description","Tap one visible WhatsApp conversation by position. Use alone for a direct request to open a visible chat or number. Opening may mark messages read. Cannot send or read chat text.")
+                .put("parameters",new JSONObject().put("type","object")
+                    .put("properties",new JSONObject().put("position",position))
+                    .put("required",new JSONArray().put("position")));
+    }
+    static String launchInstructions(){
+        return "You have Android tools. For an explicit request to launch an app, call open_app. For an explicit song request call play_music with query and the requested app. For pause, resume, next or previous on the active player, use control_music. Use full official app names. Keep YouTube distinct from YouTube Music. Keep the track title and artist in query, with no extra instructions. Never substitute manual instructions or a claim that you lack access for a supported tool call. "+
+            "When asked to play music in a named player and then open a different app, return BOTH calls together in one response, play_music first and open_app second. Wait for the result before claiming playback. Never add an unrequested launch. ";
+    }
+    static String rowInstructions(){
+        return "You can tap a visible WhatsApp chat by position using open_whatsapp_row. For an explicit follow-up to open a visible chat or number, use the requested 1-based position. The tool works when WhatsApp is already in front. Use it alone. Do not ask for a contact name when the position is clear. Never send a message. ";
+    }
+    boolean musicScreen(ToolCall step){return !localPlayback && OperatorApps.scopedMusic(player,step);}
+    String navigationInstructions(){
+        return (navigation?"Use navigate_phone alone for Home, Back, Recents or scrolling. A launch can be followed by a new request in Live. ":"")+
+                (chatRows?rowInstructions():"")+
+                (localPlayback?"Use play_music to play a song, track or video in the requested app. The phone handles result selection and Play locally. Do not open the player first. Wait for the outcome. ":player.isEmpty()?"":"For a standalone music request in "+player+" or without a named app, use play_music alone first. It returns screen controls if available. If it shows results without playback, tap the matching track or its play control. Use only the returned target IDs. Never repeat play_music. Only report playback if there is clear evidence for that track. ")+
+                (reels?"Use open_instagram_reels alone to open the Reels viewer. Opening Instagram alone does not open Reels. ":"");
     }
     private void extra(String name,String description,String... keys) throws JSONException {
         JSONObject props=new JSONObject();
         for(String key:keys) {
             JSONObject type=new JSONObject().put("type","string");
+            if("direction".equals(key)) type.put("enum",new JSONArray().put("up").put("down"));
+            if(OperatorScreen.OPEN.equals(name))type.put("enum",new JSONArray().put(operator));
             if("format".equals(key)) type.put("enum",new JSONArray().put("docx").put("xlsx").put("pptx").put("txt"));
             props.put(key,type);
         }
@@ -59,6 +116,7 @@ final class CloudTools {
     ToolCall validate(String name,JSONObject args) throws JSONException {
         ToolCall call=ToolCall.validate(name,args,schemas.get(name));
         if(call==null) return null;
+        if(OperatorScreen.tool(name) && !OperatorApps.valid(call))return null;
         if("create_pdf".equals(name) || "create_document".equals(name)) {
             if(args.getString("title").length()>100 || args.getString("text").length()>24000) return null;
         } else if(args.toString().length()>2000) return null;

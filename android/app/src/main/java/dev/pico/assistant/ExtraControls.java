@@ -41,9 +41,9 @@ final class ExtraControls {
             case "set_theme":
                 return setTheme(activity, args.optString("accent_color").trim());
             case "play_music":
-                return playMusic(activity, args.optString("query").trim());
+                return musicRequest(activity, args, "").message;
             case "control_music":
-                return controlMusic(activity, args.optString("action"));
+                return controlMusic(activity, args.optString("action")).message;
             case "toggle_setting":
                 return toggleSetting(activity, args);
             case "adjust_setting":
@@ -114,16 +114,40 @@ final class ExtraControls {
         }
     }
 
-    private static String playMusic(MainActivity activity, String query) {
-        if (query.isEmpty()) return "Which song, artist, or genre would you like?";
-        Intent play = new Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
+    static Intent musicIntent(String query){
+        return new Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
                 .putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
                 .putExtra(SearchManager.QUERY, query);
-        return launch(activity, play) ? "Asked your music app to play " + query + "."
-                : "I couldn’t find an app that can play music from a search.";
+    }
+    static DeviceStep.Outcome musicRequest(android.content.Context activity, JSONObject args,String launchTarget) {
+        String query=args.optString("query").trim(), app=args.optString("app",launchTarget).trim();
+        if (query.isEmpty()) return DeviceStep.Outcome.fail("Which song, artist, or genre would you like?");
+        Intent play=musicIntent(query);
+        if (app.isEmpty()){
+            String preferred=OperatorApps.mediaPackage(activity);
+            if(!preferred.isEmpty()){
+                app=OperatorApps.title(activity,preferred);
+                play.setPackage(preferred);
+            }
+        }else{
+            java.util.List<DeviceActions.Match> matches=DeviceActions.matches(activity.getPackageManager(),new AppRequest(app,false));
+            if(matches.size()!=1 || matches.get(0).score>=AppRequest.SUGGEST)
+                return DeviceStep.Outcome.fail("Couldn’t identify a single installed app named "+app+".");
+            play.setPackage(matches.get(0).component.getPackageName());
+        }
+        String target=app.isEmpty()?"your music app":app;
+        return launch(activity, play) ? DeviceStep.Outcome.done("Requested “"+query+"” in "+target+". Playback unverified.")
+                : DeviceStep.Outcome.fail("Couldn’t start a music search in "+target+".");
     }
 
-    private static String controlMusic(MainActivity activity, String action) {
+    static DeviceStep.Outcome reels(MainActivity activity){
+        Intent open=new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.instagram.com/reels/"))
+                .setPackage("com.instagram.android").addCategory(Intent.CATEGORY_BROWSABLE);
+        return launch(activity,open)?DeviceStep.Outcome.done("Requested Instagram Reels. Playback unverified."):
+                DeviceStep.Outcome.fail("Instagram could not open the Reels link.");
+    }
+
+    static DeviceStep.Outcome controlMusic(android.content.Context activity, String action) {
         int key;
         String command;
         switch (action) {
@@ -132,17 +156,17 @@ final class ExtraControls {
             case "next":
             case "skip": key = KeyEvent.KEYCODE_MEDIA_NEXT; command = "skip to the next track"; break;
             case "previous": key = KeyEvent.KEYCODE_MEDIA_PREVIOUS; command = "go to the previous track"; break;
-            default: return "Choose pause, resume, next, skip, or previous.";
+            default: return DeviceStep.Outcome.fail("Choose pause, resume, next, skip, or previous.");
         }
         AudioManager audio = activity.getSystemService(AudioManager.class);
-        if (audio == null) return "Media controls are unavailable on this device.";
+        if (audio == null) return DeviceStep.Outcome.fail("Media controls are unavailable on this device.");
         long now = SystemClock.uptimeMillis();
         try {
             audio.dispatchMediaKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, key, 0));
             audio.dispatchMediaKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_UP, key, 0));
-            return "Sent Android a request to " + command + ".";
+            return DeviceStep.Outcome.done("Sent Android a request to " + command + ".");
         } catch (SecurityException unavailable) {
-            return "Android blocked the media control.";
+            return DeviceStep.Outcome.fail("Android blocked the media control.");
         }
     }
 
@@ -228,8 +252,9 @@ final class ExtraControls {
         return (int) Math.round(Math.max(minimum, Math.min(100, current + change)));
     }
 
-    private static boolean launch(MainActivity activity, Intent intent) {
+    private static boolean launch(android.content.Context activity, Intent intent) {
         try {
+            if(!(activity instanceof android.app.Activity))intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             activity.startActivity(intent);
             return true;
         } catch (ActivityNotFoundException | SecurityException unavailable) {

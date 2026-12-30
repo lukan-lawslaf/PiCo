@@ -92,7 +92,8 @@ public final class DeviceActions {
     @SuppressWarnings("deprecation")
     static List<Match> matches(PackageManager packages, AppRequest request) {
         Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-        Map<ComponentName, Match> found = new LinkedHashMap<>();
+        Map<String, Match> found = new LinkedHashMap<>();
+        Map<String,String> canonical=OperatorApps.labels();
         for (ResolveInfo candidate : packages.queryIntentActivities(launcher, 0)) {
             ActivityInfo info = candidate.activityInfo;
             if (info == null || !info.exported || !info.enabled) continue;
@@ -100,6 +101,8 @@ public final class DeviceActions {
             if (title == null) continue;
             String label = title.toString().trim();
             int score = request.score(label, info.packageName);
+            String known=canonical.get(info.packageName);
+            if(known!=null && known.equalsIgnoreCase(request.name.trim()))score=0;
             if (score >= AppRequest.SUGGEST && info.applicationInfo != null) {
                 // Some launchers display the application's name instead of the activity's.
                 String alt = packages.getApplicationLabel(info.applicationInfo).toString();
@@ -108,7 +111,9 @@ public final class DeviceActions {
             }
             if (score == AppRequest.NONE) continue;
             ComponentName id = new ComponentName(info.packageName, info.name);
-            found.put(id, new Match(id, label, score));
+            Match previous=found.get(info.packageName);
+            if(previous==null || score<previous.score)
+                found.put(info.packageName,new Match(id,label,score));
         }
         List<Match> choices = new ArrayList<>(found.values());
         choices.sort(Comparator.comparingInt((Match m) -> m.score).thenComparing(m -> m.label));
@@ -158,13 +163,88 @@ public final class DeviceActions {
         return explanation;
     }
 
+    static DeviceStep.Outcome launchNamed(android.content.Context activity,String name){
+        DeviceStep.Outcome outcome=launchUnique(activity,name);
+        return outcome==null?DeviceStep.Outcome.fail("Could not identify one installed app named "+name+"."):outcome;
+    }
+    // Null leaves ambiguous targets for the activity's app chooser.
+    static DeviceStep.Outcome launchUnique(android.content.Context activity,String name){
+        List<Match> choices=matches(activity.getPackageManager(),new AppRequest(name,false));
+        if(choices.size()!=1 || choices.get(0).score>=AppRequest.SUGGEST)return null;
+        Match target=choices.get(0);
+        return launch(activity,Intent.makeMainActivity(target.component))
+                ?DeviceStep.Outcome.launched(target.component.getPackageName(),"Requested "+target.label+". Its screen has not been verified.")
+                :DeviceStep.Outcome.fail("Android could not open "+target.label+".");
+    }
+
+    // Both destinations must resolve before the first launch. Never cover a picker with the second app.
+    static void musicThenApp(android.content.Context context,ToolCall[] steps,
+            java.util.function.BooleanSupplier active,java.util.function.Consumer<DeviceStep.Outcome[]> done){
+        DeviceStep.Outcome skipped=DeviceStep.Outcome.fail("Skipped the second launch.");
+        DeviceStep.Outcome[] results={DeviceStep.Outcome.fail("No music request sent."),skipped};
+        if(!DeviceStep.musicThenApp(steps) || !active.getAsBoolean()){done.accept(results);return;}
+        PackageManager pm=context.getPackageManager();
+        List<Match> player=matches(pm,new AppRequest(steps[0].args.optString("app"),false));
+        List<Match> next=matches(pm,new AppRequest(steps[1].args.optString("app"),false));
+        if(player.size()!=1 || player.get(0).score>=AppRequest.SUGGEST){
+            results[0]=DeviceStep.Outcome.fail("Couldn’t identify one installed music app for this request.");
+            done.accept(results);return;
+        }
+        String pkg=player.get(0).component.getPackageName();
+        if(next.size()!=1 || next.get(0).score>=AppRequest.SUGGEST || pkg.equals(next.get(0).component.getPackageName())){
+            results[1]=DeviceStep.Outcome.fail("Couldn’t identify a distinct installed app for the second launch.");
+            done.accept(results);return;
+        }
+        String query=steps[0].args.optString("query").trim();
+        if(pkg.equals(OperatorApps.playerPackage(context,steps[0]))){
+            Match destination=next.get(0);
+            PhoneOperator.play(context,pkg,query,active,outcome->{
+                results[0]=outcome;
+                if(outcome.ok && active.getAsBoolean() && !context.getSystemService(android.app.KeyguardManager.class).isDeviceLocked()){
+                    results[1]=launch(context,Intent.makeMainActivity(destination.component))
+                            ?DeviceStep.Outcome.launched(destination.component.getPackageName(),"Requested "+destination.label+".")
+                            :DeviceStep.Outcome.fail("Android could not open "+destination.label+".");
+                }
+                done.accept(results);
+            });
+            return;
+        }
+        Intent play=ExtraControls.musicIntent(query).setPackage(pkg);
+        List<ResolveInfo> targets=pm.queryIntentActivities(play,PackageManager.MATCH_DEFAULT_ONLY);
+        if(query.isEmpty() || targets.size()!=1 || targets.get(0).activityInfo==null || !targets.get(0).activityInfo.exported){
+            results[0]=DeviceStep.Outcome.fail(player.get(0).label+" has no unique playback handler. No apps opened.");
+            done.accept(results);return;
+        }
+        ActivityInfo handler=targets.get(0).activityInfo;
+        play.setComponent(new ComponentName(pkg,handler.name));
+        Match app=next.get(0);
+        if(!launch(context,play)){done.accept(results);return;}
+        results[0]=DeviceStep.Outcome.done("Requested “"+query+"” in "+player.get(0).label+". Playback unverified.");
+        // Starting two activities in one main-loop tick can leave the player uncreated.
+        // Wait for a permitted focus observation or a bounded cold start grace period.
+        android.os.Handler ui=new android.os.Handler(android.os.Looper.getMainLooper());
+        ui.postDelayed(new Runnable(){
+            int remaining=8;
+            @Override public void run(){
+                if(active.getAsBoolean() && !context.getSystemService(android.app.KeyguardManager.class).isDeviceLocked()){
+                    if(remaining-->0 && PhoneOperator.verifyFocus(pkg).isEmpty()){ui.postDelayed(this,200);return;}
+                    results[1]=launch(context,Intent.makeMainActivity(app.component))
+                            ?DeviceStep.Outcome.launched(app.component.getPackageName(),"Requested "+app.label+". Its screen has not been verified.")
+                            :DeviceStep.Outcome.fail("Android could not open "+app.label+".");
+                }
+                done.accept(results);
+            }
+        },500);
+    }
+
     private static String openMatch(Activity activity, Match match) {
         return launch(activity, Intent.makeMainActivity(match.component))
                 ? "Opening " + match.label + "." : "I couldn't open " + match.label + ".";
     }
 
-    private static boolean launch(Activity activity, Intent intent) {
+    private static boolean launch(android.content.Context activity, Intent intent) {
         try {
+            if(!(activity instanceof Activity))intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             activity.startActivity(intent);
             return true;
         } catch (ActivityNotFoundException | SecurityException unavailable) {

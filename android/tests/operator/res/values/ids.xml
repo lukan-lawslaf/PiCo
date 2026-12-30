@@ -1,0 +1,6 @@
+<resources>
+    <item name="search_box" type="id" />
+    <item name="conversation_list_view_host" type="id" />
+    <item name="contact_row_container" type="id" />
+    <item name="entry" type="id" />
+</resources>

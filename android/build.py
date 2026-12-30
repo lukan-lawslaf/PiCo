@@ -120,7 +120,7 @@ def build(lite, english=False):
             raise SystemExit("Run setup_lfm.py first or use --lite for parser-only tests.")
         run(tools / "aapt2", "compile", "--dir", src / "res", "-o", stage / "res.zip")
         run(tools / "aapt2", "link", "-o", base, "--manifest", src / "AndroidManifest.xml",
-            *(["--replace-version", "--version-name", "0.16-english-avatars"] if english else []),
+            *(["--replace-version", "--version-name", "0.22-english-chat"] if english else []),
             "-I", framework, "--java", stage, stage / "res.zip")
         deps = list(live_dependencies()) if src == root / "app/src/main" else []
         run("javac", "-encoding", "UTF-8", "--release", "8", "-classpath", os.pathsep.join(map(str, [framework, *deps])),
@@ -142,10 +142,13 @@ def build(lite, english=False):
                 apk.writestr("META-INF/services/org.slf4j.spi.SLF4JServiceProvider",
                              "org.slf4j.nop.NOPServiceProvider\n")
                 apk.write(src / "assets/live-notices.txt", "assets/live-notices.txt", zipfile.ZIP_DEFLATED)
+                # Both app builds validate online and Live calls against the same registry.
+                apk.write(src / "assets/tools.json", "assets/tools.json")
+                if lite:
+                    apk.writestr("assets/operator-fixture", b"test")
             if not lite:
                 apk.write(model, "assets/needle3.cact")
                 apk.write(mirage, "assets/mirage.cact")
-                apk.write(src / "assets/tools.json", "assets/tools.json")
                 apk.write(src / "assets/cactus-license.txt", "assets/cactus-license.txt")
                 for so in (lib, reverse, lfm):
                     apk.write(so, "lib/arm64-v8a/" + so.name, zipfile.ZIP_DEFLATED)

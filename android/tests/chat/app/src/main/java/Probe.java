@@ -61,12 +61,17 @@ public class Probe extends Instrumentation {
         return f;
     }
 
+    private static String visibleAnswer(Activity a) {
+        try{
+            TextView v=(TextView)RouteCheck.method(a.getClass(),"currentAnswer").invoke(a);
+            return v==null?"":v.getText().toString();
+        }catch(Exception unavailable){throw new AssertionError(unavailable);}
+    }
     private void testComposer(Context c, Bundle result) throws Exception {
         Activity a = startActivitySync(new Intent().setClassName(c, "dev.pico.assistant.MainActivity")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         try {
             EditText input = (EditText)field(a, "input").get(a);
-            TextView note = (TextView)field(a, "note").get(a);
             Field sound = field(a, "sound");
             Method transcript = a.getClass().getMethod("onTranscript", String.class);
             AtomicReference<String> output = new AtomicReference<>("");
@@ -81,7 +86,7 @@ public class Probe extends Instrumentation {
             });
             for (int i = 0; i < 150 && !output.get().contains("Rome"); i++) {
                 SystemClock.sleep(100);
-                runOnMainSync(() -> output.set(note.getText().toString()));
+                runOnMainSync(() -> output.set(visibleAnswer(a)));
             }
             result.putString("composer", output.get());
             if (!output.get().contains("Rome")) throw new AssertionError("Missing reply in UI");
@@ -100,7 +105,7 @@ public class Probe extends Instrumentation {
             TextView heading=(TextView)field(a,"heading").get(a);
             for (int i=0;i<150 && !output.get().contains("Battery is at");i++) {
                 SystemClock.sleep(100);
-                runOnMainSync(() -> output.set(heading.getText()+" "+note.getText()));
+                runOnMainSync(() -> output.set(heading.getText()+" "+visibleAnswer(a)));
             }
             if (!output.get().contains("Battery is at")) throw new AssertionError("Battery action failed: "+output.get());
             result.putString("battery","confirmed in Pico UI");
@@ -120,7 +125,6 @@ public class Probe extends Instrumentation {
             execute.setAccessible(true);
             Object alarmCall=RouteCheck.call(toolClass,"dismiss_alarm",new org.json.JSONObject().put("time","19:30"));
             Object cancelCall=RouteCheck.call(toolClass,"cancel_timer",new org.json.JSONObject());
-            TextView note = (TextView)field(a, "note").get(a);
             Field sound = field(a, "sound");
             Field deadline = field(a, "deadline");
             Method start = a.getClass().getDeclaredMethod("startTimer", int.class);
@@ -132,9 +136,9 @@ public class Probe extends Instrumentation {
                 try {
                     sound.setBoolean(a, false);
                     execute.invoke(a,"Cancel my 7:30 PM alarm",alarmCall);
-                    if (monitor.getHits() != 1 || !note.getText().toString().contains("Asked Clock"))
+                    if (monitor.getHits() != 1 || !visibleAnswer(a).contains("Asked Clock"))
                         throw new AssertionError("Alarm handoff missing");
-                    result.putString("alarm", note.getText().toString() + " (intercepted)");
+                    result.putString("alarm", visibleAnswer(a) + " (intercepted)");
                     if (deadline.getLong(a) != 0 || c.getSharedPreferences("timer", 0).contains("end")) {
                         result.putString("timer", "Skipped, existing timer");
                         return;
@@ -171,6 +175,59 @@ public class Probe extends Instrumentation {
         Bundle result = new Bundle();
         try {
             Context c = getTargetContext();
+            if ("ordered_fixture".equals(checks.getString("suite"))) {
+                AgentCheck.orderedFixture(this,result);
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
+            if ("live_text_tools".equals(checks.getString("suite"))) {
+                new LiveTextCheck(c,result).run();
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
+            if ("free_navigation".equals(checks.getString("suite"))) {
+                new FreeNavigationCheck(this,result).run(checks.getString("mode","all"));
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
+            if ("public_web".equals(checks.getString("suite"))) {
+                // Only the free model, a synthetic question, a fresh conversation and no device executor.
+                ClassLoader loader=c.getClassLoader();
+                Class<?> prefs=loader.loadClass("dev.pico.assistant.CloudSettings");
+                java.lang.reflect.Constructor<?> ctor=prefs.getDeclaredConstructor(Context.class);
+                ctor.setAccessible(true);
+                Object settings=ctor.newInstance(c);
+                String base="https://openrouter.ai/api/v1", model="nvidia/nemotron-3.5-super-vl:free";
+                if(!base.equals(RouteCheck.field(settings,"base")) || !model.equals(RouteCheck.field(settings,"model"))
+                        || !(Boolean)RouteCheck.field(settings,"enabled") || c.getSharedPreferences("exa",0).contains("token"))
+                    throw new AssertionError("Expected active free OpenRouter Nemotron and guest web only.");
+                Class<?> client=loader.loadClass("dev.pico.assistant.CloudClient");
+                ctor=client.getDeclaredConstructor(Context.class,String.class,String.class,boolean.class,boolean.class,String.class);
+                ctor.setAccessible(true);
+                String key=(String)RouteCheck.method(prefs,"key").invoke(settings);
+                Object instance=ctor.newInstance(c,base,model,true,false,RouteCheck.field(settings,"effort"));
+                String q="fetch".equals(checks.getString("mode"))?"Read https://example.com/ and tell me its purpose.":
+                        "What is the latest stable Android WorkManager release version and date?";
+                if("wire".equals(checks.getString("mode"))){
+                    org.json.JSONObject request=(org.json.JSONObject)RouteCheck.method(client,"request",String.class,boolean.class,
+                            org.json.JSONArray.class,String.class).invoke(instance,q,false,null,"text");
+                    org.json.JSONObject raw=(org.json.JSONObject)RouteCheck.method(client,"post",String.class,String.class,
+                            org.json.JSONObject.class).invoke(instance,"/chat/completions",key,request);
+                    org.json.JSONObject choice=raw.getJSONArray("choices").getJSONObject(0);
+                    String wire=choice.getJSONObject("message").optString("tool_calls","none").replace(key,"[redacted]");
+                    result.putString("synthetic_tools",wire.substring(0,Math.min(600,wire.length())));
+                    result.putString("finish",choice.optString("finish_reason"));
+                    finish(Activity.RESULT_OK,result);
+                    return;
+                }
+                Object answer=RouteCheck.method(client,"route",String.class,String.class,boolean.class).invoke(instance,q,key,false);
+                String message=(String)RouteCheck.field(answer,"message");
+                result.putString("trace",(String)RouteCheck.field(answer,"trace"));
+                result.putBoolean("sources",message!=null && message.contains("\n\nSources\n"));
+                if(!(Boolean)RouteCheck.field(answer,"chat") && message!=null)result.putString("failure",message);
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
             if ("catalog".equals(checks.getString("suite"))) {
                 ClassLoader loader=c.getClassLoader();
                 Class<?> settings=loader.loadClass("dev.pico.assistant.GeminiSettings");
@@ -181,7 +238,22 @@ public class Probe extends Instrumentation {
                 Class<?> models=loader.loadClass("dev.pico.assistant.GeminiModels");
                 java.lang.reflect.Method fetch=models.getDeclaredMethod("fetch",String.class);
                 fetch.setAccessible(true);
-                Object catalog=fetch.invoke(null,key.invoke(ctor.newInstance(c)));
+                Object preferences=ctor.newInstance(c);
+                String credential=(String)key.invoke(preferences);
+                Object catalog=fetch.invoke(null,credential);
+                result.putBoolean("chat_search",c.getSharedPreferences("exa",0).getBoolean("automatic",true));
+                result.putString("search_selection",(String)RouteCheck.method(settings,"searchModel").invoke(preferences));
+                for(String id:new String[]{"gemini-2.5-flash-lite","gemini-3.1-flash-lite","gemini-3.5-flash-lite"}){
+                    javax.net.ssl.HttpsURLConnection http=(javax.net.ssl.HttpsURLConnection)
+                            new java.net.URL("https://generativelanguage.googleapis.com/v1beta/models/"+id).openConnection();
+                    try {
+                        http.setInstanceFollowRedirects(false);
+                        http.setConnectTimeout(8000);http.setReadTimeout(8000);
+                        http.setRequestProperty("x-goog-api-key",credential);
+                        result.putInt("metadata_"+id,http.getResponseCode());
+                    } catch(java.io.IOException failure) {result.putInt("metadata_"+id,0);}
+                    finally {http.disconnect();}
+                }
                 Class<?> feature=loader.loadClass("dev.pico.assistant.GeminiModels$Purpose");
                 java.lang.reflect.Method choices=models.getDeclaredMethod("choices",feature);
                 choices.setAccessible(true);
@@ -191,6 +263,7 @@ public class Probe extends Instrumentation {
                 return;
             }
             if ("pico10".equals(checks.getString("suite"))) {
+                StreamCheck.run(this,result);
                 GeminiFixtureCheck.run(this,result);
                 GoogleStudioCheck.run(this,result);
                 LibraryCheck.run(this,result);
@@ -309,6 +382,21 @@ public class Probe extends Instrumentation {
             }
             if ("avatars".equals(checks.getString("suite"))) {
                 new ReadingCheck(this,result).avatarPreviews("yes".equals(checks.getString("motion")));
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
+            if ("conversation".equals(checks.getString("suite"))) {
+                new ReadingCheck(this,result).conversation();
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
+            if ("operator".equals(checks.getString("suite"))) {
+                new OperatorCheck(this,result).exercise(checks.getString("mode","normal"));
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
+            if ("web_panels".equals(checks.getString("suite"))) {
+                new ReadingCheck(this,result).webPanels();
                 finish(Activity.RESULT_OK,result);
                 return;
             }

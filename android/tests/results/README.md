@@ -1,5 +1,70 @@
 # Pico English 1K verification
 
+## Local playback and navigation · 0.22
+
+The signed `0.22-english-chat` APK (code 23) is 301,191,900 bytes. SHA-256 `3827fb0e9ea1ca69530d4db5cfc8b49ccd83d5d9535b1e8b1f9be95345127abf`. The installed CMF package matched that hash. The phone operator was bound and the test package was absent.
+
+- All 14 runs passed on the Android emulator with the Lite build. These include `copilot`, `pico10`, `conversation`, `ordered_fixture` and ten operator modes. The operator suite exercises a separate Play button, duplicate results, a competing artist and remix, an unrelated Pause button, and an ordered second launch that runs after positive evidence and stays skipped on ambiguity. All use synthetic screens. The fixture plays no audio.
+- On the CMF, the local playback panel exercises the same Android operator used by Chat and Live. It bypasses speech recognition and model decisions. Player labels are checked locally. Testing did not use the microphone, capture audio or change volume. Each test uses a noise query. Player activity is checked through Android and test audio is paused afterward.
+- Spotify, YouTube Music and YouTube reported sustained playback in the noise tests. The player was in front, Android reported PLAYING at the initial check and four seconds later, and the session was inactive after pausing. Pico did not capture or save audio. These checks cover the installed player versions and specific queries only.
+- Spotify exposed the query header as a clickable control. The local pass now skips editors and selects a song row. YouTube and YouTube Music advertised a playback intent but did not reliably show the requested results. Pico uses the apps’ search activities and checks for a matching control. A repeat request on YouTube could open a paused video with hidden transport controls. The operator checks the watch page for a named Play button after revealing the controls once. On the tested YouTube version, the video overlay rejected a normal accessibility click. A single tap within its verified bounds exposed the Play button. The repeated request then passed the sustained playback check. The UI-only path can stop when a player hides its title or supplies no artist for a detailed request.
+
+## Phone actions and failed turns · 0.21
+
+The signed `0.21-english-chat` APK (code 22) is 301,170,420 bytes. SHA-256 `7bf7aea23b2ecbac801e918901970088d152c8d70096d466f7304368ca7c0346`. Signing, alignment and bundled weight checks passed. The operator fixture marker is absent.
+
+- On the CMF, both action switches were enabled. Android resolved a single music search handler in each of Spotify and YouTube Music.
+- Free Nemotron proposed the requested song in YouTube Music followed by opening WhatsApp in the same response. Decider approved that proposal. A separate Spotify request validated. With a synthetic failure in the conversation, the first test produced new actions and an intermediate version blamed a context label. With the failure recorded as a prior incident, the final test returned text naming Decider without requesting more actions.
+- Gemini Live accepted two synthetic text turns in one connection and requested `open_app` for YouTube Music and WhatsApp. The first launch result was simulated. No microphone, camera, screen feed, personal history or model-selected device actions were used. This does not measure speech recognition, language switching, actual screen sharing or playback.
+- On a disposable Android 36 emulator, `copilot`, `pico10`, `conversation` and `ordered_fixture` passed. The first implementation issued two intents before the player started. With the revised timing the silent player logged the request and Android Settings became the foreground activity. The fixture does not prove that any commercial player will play a specific track.
+
+## Conversation and phone actions · 0.20
+
+The signed `0.20-english-chat` APK (code 21) is 301,175,276 bytes. Its SHA-256 is `698dab2b8549077903ab809acb00a196d3038ae1eaf6e9f666fa2b8e2f066e35`. APK signature v2/v3, alignment, weight checks and the installed copy's digest passed on the CMF Phone 2 Pro.
+
+- **Chat UI.** The offline Android emulator showed user and assistant turns, a running step panel, a temporary reply, the completed answer and a reopened thread. A simulated touch generated exactly one intercepted HTTPS browser intent. Unsafe links, code blocks, long answers and history restoration were checked.
+- **Provider.** On the CMF, free Nemotron streamed a synthetic answer and selected `open_instagram_reels` and `play_music`. Android suspends the accessibility service during instrumentation, so the first run lacked the WhatsApp tool. Using the production declaration in a synthetic follow-up, Nemotron selected `open_whatsapp_row` with position 1. No model-selected phone action was executed by this test. No phone screen, real conversation or audio was submitted.
+- **Navigation.** The physical WhatsApp check inspected list structure only. Separate API 36 emulator tests used a synthetic app to verify a stable chat row, foreground attachment, the post-tap view, missing rows, protected fields, stale controls and a media search followed by scroll, tap and a changed playback label. These tests do not establish real WhatsApp conversation opening, player behavior or real Gemini Live audio performance.
+- **Regression.** The `conversation`, `reading`, `pico10`, `copilot` and `web_panels` suites cover the UI, interrupted streams, fragmented tool calls, Live protocol fixtures and existing app behavior. See [operator checks](../operator/README.md) for the four other cases.
+
+## Phone operator · 0.19
+
+The signed development APK is `0.19-english-operator` (code 20), 301,157,584 bytes, SHA-256 `bc011d2da7aeaa7ba582d650ddfbfd6c4bd76220797be739279e292820739b06`. Alignment and v2/v3 signature checks passed. The package declares the accessibility service with Android's binding permission and omits the lite fixture marker.
+
+The [synthetic media app](../operator/README.md) ran on an isolated offline API 36 emulator with the lite build. Early runs exposed a partial hierarchy during launch, then a stale target when a button moved while the labels stayed the same. The operator now compares window, control identity and bounds across observations. It only polls for a stable screen and never retries the tap itself.
+
+On the final lite build the normal and sensitive runs each passed twice in succession. The normal test exercised inspection, tapping Search, rejection of an expired target, filling a search field, opening results, scrolling, tapping a track and observing the changed playback label. The protected screen returned a failure with no control list. Both runs checked synthetic chat and Live tool declarations and rejected invalid targets or arguments.
+
+With the operator disabled, the final lite build also passed `pico10`, `copilot` and `web_panels`. The emulator was shut down with no accessibility services enabled.
+
+These checks use Android's real accessibility service with scripted tool calls. They do not establish real music playback, third-party app compatibility, provider decisions or on-device LFM suggestion quality. The ARM English APK was built and verified separately. No physical phone was used for this version.
+
+## Automatic Exa checks and Google Studio · 0.18
+
+The signed development APK is `0.18-english-web` (code 19), 301,141,672 bytes, SHA-256 `e0b3cf2afb4881e970ac617bfd338956a66bd597be6df90c73d89019b36e2a82`.
+
+A synthetic release-date question on the phone exposed a compatibility issue. Nemotron requested `verify_on_web` with a suggested query, and the initial implementation accepted only an empty object. Pico now accepts that argument shape and discards the suggestion. Only the original question or its supplied links can reach Exa. The focused `web_panels` check passed for Exa settings, the key entry field and both Google search options. The broader screenshot run disconnected before completion.
+
+The offline emulator suites covered web tool availability with device controls disabled, switching automatic checks off, attachment and voice exclusions, Google Search requests with and without URL context, Exa JSON and event-stream replies, deduplication, unsafe URLs, rate limits, and a separate synthesis request with no device tools. See [agent checks](../chat/app/src/main/java/AgentCheck.java) and [search fixtures](../chat/app/src/main/java/GoogleStudioCheck.java).
+
+The APK passed alignment and v2/v3 signature checks. The in-place update on a CMF Phone 2 Pro matched the build digest. The first corrected run lost its adb connection. With the emulator stopped, `public_web` passed on the phone. The free Nemotron model selected `verify_on_web` for a synthetic WorkManager release question, guest Exa supplied five sources and the final chat response included the source list. The diagnostic checked retrieval and the response format. It did not score factual accuracy.
+
+The separate `public_web` fetch case requested https://example.com/ in a fresh conversation and returned a sourced answer with one matching page. The temporary helper was removed from the phone.
+
+The phone's existing Google project listed Gemini 2.5 Flash-Lite and returned HTTP 200 for its metadata endpoint. That check establishes model discovery only. No billable Gemini generation was attempted.
+
+## Live actions and chat web checks · 0.17
+
+The signed English development APK is `0.17-english-live` (code 18), 301,146,292 bytes, SHA-256 `36a32b75691bd57b0c24f700df1f8d830c78a34807b149639263e3ef1a91dd2c`. The in-place phone upgrade from 0.16 matched that checksum. APK alignment and v2/v3 signatures passed.
+
+The offline emulator runs used the lightweight app with the production tool registry and no local model weights. The `pico10` suite covered the following cases.
+
+- [Live actions](../chat/app/src/main/java/AgentCheck.java) checked automatic mode with chat reviews enabled, optional Live review, an app and music request in one batch, conflicting targets, overlapping requests, duplicate IDs, repeated changes, invalid volume and recovery on the next turn after six calls.
+- [Live transport](../chat/app/src/main/java/GeminiFixtureCheck.java) checked turn completion with and without an interaction status and kept intermediate reasoning turns open.
+- [Search](../chat/app/src/main/java/GoogleStudioCheck.java) checked citations, confirmed page reads, failed retrieval despite search results, and rejection of mixed calls or model-generated search parameters. Isolated test preferences verified the opt-in and exclusions for documents and hands-free voice.
+
+The `copilot` and `controls` emulator suites also passed. [Settings screenshot](../../../docs/settings-0.17.png). These tests exercised local logic and simulated provider responses. They did not stream a real microphone or screen, run a billable search, verify a model's choice to search, or start music playback.
+
 ## Avatar rendering and upgrade · 0.16
 
 CMF Phone 2 Pro · `0.16-english-avatars` · code 17 · 301,118,752 bytes. The APK installed over 0.15 matched the signed development APK SHA-256 `d07142847d09ebd859491dc25bc206d7af1ebb5a9e2be7c93b396e6ee40e9e3b`. The build passed alignment and v2/v3 signature checks.

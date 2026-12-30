@@ -185,6 +185,36 @@ final class ReadingCheck {
         }
     }
 
+    /** Focused offline emulator check without screenshots or API credentials. */
+    void webPanels() throws Exception {
+        if(activity.getSharedPreferences("gemini",0).contains("ciphertext"))
+            throw new AssertionError("Run web panels on the unconfigured emulator only.");
+        onUi(()->{
+            try {
+                call(activity,"openSettings",new Class[0]);
+                Dialog settings=(Dialog)field("log").get(activity);
+                View root=settings.findViewById(android.R.id.content);
+                if(find(root,"Automatic web checks in chat")==null || find(root,"Exa web search")==null)
+                    throw new AssertionError("Exa settings missing");
+                settings.dismiss();
+                call(activity,"exaKey",new Class[0]);
+                Dialog key=(Dialog)field("log").get(activity);
+                View form=key.findViewById(android.R.id.content);
+                if(find(form,"Save key")==null || find(form,null).isSaveEnabled())
+                    throw new AssertionError("Exa key field");
+                key.dismiss();
+                Object studio=field("studio").get(activity);
+                call(studio,"showForm",new Class[]{int.class},0);
+                Dialog google=(Dialog)RouteCheck.field(RouteCheck.field(studio,"form"),"dialog");
+                View panel=google.findViewById(android.R.id.content);
+                if(find(panel,"Open Google in browser")==null || find(panel,"Search with Google")==null)
+                    throw new AssertionError("Studio search options missing");
+                google.dismiss();
+                results.putBoolean("web_panels",true);
+            } finally {activity.finish();}
+        });
+    }
+
     void panels() throws Exception {
         onUi(()->activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
         ClassLoader cl=activity.getClassLoader();
@@ -399,7 +429,8 @@ final class ReadingCheck {
                 if(reader.canScrollVertically(1) || !reader.canScrollVertically(-1)) throw new AssertionError("End unreachable");
             });
             read("short","Happy to help.");
-            if(reader.getScrollY()!=0) throw new AssertionError("Scroll not reset");
+            if(reader.canScrollVertically(1)) throw new AssertionError("Latest short response hidden");
+            if(!reader.canScrollVertically(-1))throw new AssertionError("Lost previous turns");
         } finally { test.runOnMainSync(activity::finish); }
         test.waitForIdleSync();
         launcher();
@@ -436,6 +467,95 @@ final class ReadingCheck {
         }
     }
 
+    void conversation() throws Exception {
+        String question="What are the latest Android developer updates?";
+        String body="See [Android Developers](https://developer.android.com/) and the release notes [1].\n\n"
+                +"**Platform changes**\n- Browse https://developer.android.com/about/versions.\n"
+                +"- Keep `https://code.example/path` as code.\n\nSources\n[1] Android releases\nhttps://developer.android.com/about/versions";
+        Class<?> type=field("library").getType();
+        java.lang.reflect.Constructor<?> ctor=type.getDeclaredConstructor(Context.class,String.class);
+        ctor.setAccessible(true);
+        Object memory=ctor.newInstance(activity,null);
+        Object original=field("library").get(activity);
+        IntentFilter browser=new IntentFilter(Intent.ACTION_VIEW);
+        browser.addDataScheme("https");
+        browser.addCategory(Intent.CATEGORY_BROWSABLE);
+        Instrumentation.ActivityMonitor monitor=test.addMonitor(browser,null,true);
+        SharedPreferences prefs=activity.getPreferences(0);
+        boolean keep=prefs.getBoolean("keep_chats",true);
+        try {
+            onUi(()->{
+                if(field("welcome").get(activity)!=null)activity.onBackPressed();
+                field("sound").setBoolean(activity,false);
+                field("library").set(activity,memory);
+                field("threadId").setLong(activity,0);
+                call(activity,"append",new Class[]{String.class,boolean.class},question,true);
+                field("busy").setBoolean(activity,true);
+                call(activity,"beginWork",new Class[]{String.class},"Waiting for Nemotron");
+                call(activity,"showStatus",new Class[0]);
+                call(activity,"workResult",new Class[]{String.class},"Model requested a web check");
+                call(activity,"workResult",new Class[]{String.class},"Exa returned 1 source");
+                call(activity,"workStage",new Class[]{String.class},"Writing a sourced answer");
+            });
+            read("progress",null);
+            onUi(()->{
+                if(find(reader,question)==null || find(reader,"Writing a sourced answer")==null || find(reader,"Exa returned 1 source")==null)
+                    throw new AssertionError("Missing user prompt or step events");
+                call(activity,"workPreview",new Class[]{String.class},"A partial reply");
+                if(find(reader,"A partial reply")==null)throw new AssertionError("No streaming preview");
+                field("busy").setBoolean(activity,false);
+                field("responseSource").set(activity,"Nemotron 3.5 VL · Exa");
+                reply.invoke(activity,body,true);
+            });
+            read("links",null);
+            onUi(()->{
+                if(find(reader,question)==null || find(reader,"A partial reply")!=null)throw new AssertionError("Wrong final state");
+                TextView answer=(TextView)call(activity,"currentAnswer",new Class[0]);
+                android.text.Spanned text=(android.text.Spanned)answer.getText();
+                android.text.style.ClickableSpan[] links=text.getSpans(0,text.length(),android.text.style.ClickableSpan.class);
+                if(links.length!=4 || !(answer.getMovementMethod() instanceof android.text.method.LinkMovementMethod))
+                    throw new AssertionError("Link count "+links.length);
+                int offset=text.toString().indexOf("Android Developers")+2;
+                android.text.Layout layout=answer.getLayout();
+                float x=layout.getPrimaryHorizontal(offset)+answer.getTotalPaddingLeft()-answer.getScrollX();
+                float y=layout.getLineBaseline(layout.getLineForOffset(offset))+answer.getTotalPaddingTop()-answer.getScrollY();
+                long now=SystemClock.uptimeMillis();
+                for(int action:new int[]{MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP}){
+                    MotionEvent event=MotionEvent.obtain(now,now,action,x,y,0);
+                    try{answer.dispatchTouchEvent(event);}finally{event.recycle();}
+                }
+                if(monitor.getHits()!=1)throw new AssertionError("Tap opened "+monitor.getHits()+" browser intents");
+                results.putBoolean("single_link_tap",true);
+                if(!text.toString().contains("Android Developers") || text.toString().contains("]("))throw new AssertionError("Markdown");
+                Class<?> cls=activity.getClassLoader().loadClass("dev.pico.assistant.ReplyText");
+                CharSequence inert=(CharSequence)RouteCheck.method(cls,"format",String.class).invoke(null,
+                        "[tap](javascript:alert) [bad](intent://other) https://127.0.0.1/ https://a@host.example/\n```\nhttps://code.example\n```");
+                if(((android.text.Spanned)inert).getSpans(0,inert.length(),android.text.style.ClickableSpan.class).length!=0)
+                    throw new AssertionError("Unsafe links");
+                if(keep){
+                    long id=field("threadId").getLong(activity);
+                    Object e=call(memory,"get",new Class[]{long.class},id);
+                    if(e==null)throw new AssertionError("Missing stored conversation");
+                    call(activity,"switchChat",new Class[]{e.getClass()},new Object[]{null});
+                    call(activity,"switchChat",new Class[]{e.getClass()},e);
+                    if(find(reader,question)==null || find(reader,text.toString())==null)throw new AssertionError("Lost saved turn");
+                    results.putBoolean("reopened",true);
+                }
+                call(activity,"append",new Class[]{String.class,boolean.class},"Which release came first?",true);
+                reply.invoke(activity,"Look at the first entry in the release notes.",true);
+            });
+            read("thread",null);
+            onUi(()->{
+                if(find(reader,question)==null || find(reader,"Which release came first?")==null || reader.canScrollVertically(1))
+                    throw new AssertionError("Conversation order or scroll failed");
+            });
+            results.putBoolean("links_and_progress",true);
+        }finally{
+            test.removeMonitor(monitor);
+            onUi(()->{field("library").set(activity,original);activity.finish();});
+            ((android.database.sqlite.SQLiteOpenHelper)memory).close();
+        }
+    }
     private interface Job { void run() throws Exception; }
     private void onUi(Job job) throws Exception {
         FutureTask<Void> t=new FutureTask<>(()->{job.run();return null;});
@@ -448,8 +568,9 @@ final class ReadingCheck {
         SystemClock.sleep(670);
         Bitmap[] capture=new Bitmap[1];
         onUi(()->{
-            results.putString(key,"lines="+note.getLineCount()+" viewport="+reader.getHeight()+" avatarY="+scene.getY());
-            if (text!=null && (!text.contentEquals(note.getText()) || note.getEllipsize()!=null))
+            TextView shown=(TextView)call(activity,"currentAnswer",new Class[0]);
+            results.putString(key,"lines="+(shown==null?0:shown.getLineCount())+" viewport="+reader.getHeight()+" avatarY="+scene.getY());
+            if (text!=null && (shown==null || !shown.isShown() || !text.contentEquals(shown.getText()) || shown.getEllipsize()!=null))
                 throw new AssertionError("Reply cut");
             if(!key.equals("intro") && scene.getHeight()>0 &&
                     reader.getBottom()>scene.getY()+1 && reader.getTop()<scene.getY()+scene.getHeight()-1)

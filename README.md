@@ -1,21 +1,35 @@
 # Pico
 
-Pico is an offline-first Android assistant. The **0.16 development build** runs English chat, photo analysis and 42 phone tools locally. With your own API key, you can enable multilingual chat and up to 52 tools online. [Current capabilities and proposed next steps](#where-pico-stands) · [Evidence and limits](android/tests/results/README.md) · [Android guide](docs/pico-010.md)
+Pico is an offline-first Android assistant. The **0.22 Android build** runs English chat, photo analysis and 42 phone tools locally. It adds an opt-in [phone operator](docs/phone-operator.md) for selected apps. With your own chat API key, you can enable multilingual chat, 52 standard online functions, four browsing controls, scoped WhatsApp navigation, a direct Instagram Reels link and automatic web checks through Exa. [Current capabilities and proposed next steps](#where-pico-stands) · [Evidence and limits](android/tests/results/README.md) · [Android guide](android/README.md)
 
-**[Download Pico 0.8 for Android · 299.6 MB](https://github.com/lukan-lawslaf/PiCo/releases/download/v0.8/Pico-English.apk)** · [Release notes and SHA-256](https://github.com/lukan-lawslaf/PiCo/releases/tag/v0.8) · [Architecture](#how-pico-routes-a-request) · [42 tools](#what-you-can-ask) · [Windows prototype](#windows-prototype)
+**[Download Pico 0.22 for Android · 301.2 MB](https://github.com/lukan-lawslaf/PiCo/releases/download/v0.22/Pico-English.apk)** · [Release notes and SHA-256](https://github.com/lukan-lawslaf/PiCo/releases/tag/v0.22) · [Architecture](#how-pico-routes-a-request) · [42 tools](#what-you-can-ask) · [Windows prototype](#windows-prototype)
 
 ## Where Pico stands
 
-The public **0.8 APK** analyzes photos locally. To try **0.16**, [build from source](android/README.md#build-from-source). The development version adds reviewed online attachments, searchable chats and projects, Office file support, Gemini Live and Studio. It includes nine backgrounds and five animated avatars drawn in code. Version 0.16 refines the Black Hole rings, Mystic hood and Ghost fabric.
+**New in 0.22** · Ordinary launches and playback run without Pico’s extra review prompt. Chat and Live can go Home, go Back, show recent apps and scroll. Enable **Tools → Phone operator → Find the track and play** to let Pico check visible results, select one matching track and press Play on the phone. [Supported players and limits](docs/phone-operator.md)
 
-**What has been tested?** The signed 0.16 English build was installed on a CMF Phone 2 Pro. Avatar checks ran on an emulator. Earlier phone tests demonstrated a cloud model reading the date and time and saving both in a note. Google model discovery and simulated Live sessions passed, but a full live camera or screen conversation still needs real-device verification. See the [versioned test record](android/tests/results/README.md).
+**In 0.21** · Online chat keeps failed requests with their outcomes for follow-up questions. Chat and Gemini Live can request music from a named player and then open a different app. [Phone actions and verification](docs/phone-operator.md)
+
+**Chat in 0.20** shows your messages alongside Pico's replies. You can follow step results as they arrive, expand recent activity and tap citations or public HTTPS links. These examples use synthetic content on an offline emulator.
+
+<p>
+  <img src="docs/progress-0.20.png" alt="Pico showing a submitted question and activity while work is in progress" width="30%">
+  <img src="docs/links-0.20.png" alt="Completed reply with tappable citations and source title" width="30%">
+  <img src="docs/thread-0.20.png" alt="Reopened chat with a follow-up question and both answers" width="30%">
+</p>
+
+The development-signed APK includes the local models, searchable chats and projects, Office file support, Gemini Live and Studio. You can also [build from source](android/README.md#build-from-source).
+
+**Live actions and web checks.** Gemini Live runs supported actions automatically by default. Turn on **Settings → Review Gemini Live actions** to review them first. In online text chat the model can request a web check. Pico sends your current question or its public links to Exa and sends retrieved excerpts to your chat provider. Disable this in **Settings → Automatic web checks in chat**. Google Search remains available in Studio and can incur charges. [Controls and limits](android/README.md#live-actions-and-web-checks)
+
+**What has been tested?** On a CMF Phone 2 Pro, the 0.22 local player started test audio in Spotify, YouTube Music and YouTube. Android reported sustained playback in each app. These checks bypassed voice recognition and model selection. All 14 emulator runs passed. See the [versioned test record](android/tests/results/README.md) for earlier provider checks and remaining limits.
 
 ### Proposed next steps
 
 1. **Measure action reliability.** Repeat the [offline routing comparison](android/tests/results/registry-check.md) on new requests and ordinary conversation. Record model predictions, accepted proposals and completed Android actions separately.
 2. **Improve first response time.** Profile cold startup, warm replies and memory on the current build, then repeat on a second ARM64 phone.
 3. **Test interrupted sessions.** Verify voice, camera, screen sharing and Studio with a real provider. Check permission denial, disconnection and cancellation, including whether an interrupted request can repeat an action.
-4. **Prepare the next public APK.** Check in-place upgrades, saved data, file handling and offline operation before publishing a signed build with its test results and checksum.
+4. **Expand device coverage.** Repeat upgrade, offline and playback tests across Android versions and player configurations.
 
 ## Core features
 
@@ -39,7 +53,7 @@ Select **Choose a photo** to preview your own image. Pico keeps one compressed c
 </p>
 
 <p>
-  <img src="docs/settings-0.13.png" alt="Appearance settings" width="23%">
+  <img src="docs/settings-0.17.png" alt="Settings for chat web checks, appearance and Live review" width="23%">
   <img src="docs/avatars-0.16.png" alt="Avatar picker with Earth selected" width="23%">
   <img src="docs/tools-0.12.png" alt="Searchable examples for phone actions" width="23%">
   <img src="docs/live-0.12.png" alt="Live session choices and disclosure" width="23%">
@@ -63,7 +77,7 @@ The orbiting globe moves down as a reply grows. A soft shade follows the text so
 
 ### Try it on Android
 
-1. Install the development-signed [0.8 APK](https://github.com/lukan-lawslaf/PiCo/releases/download/v0.8/Pico-English.apk) on a compatible ARM64 phone running Android 8 or later, or [build it from source](android/README.md#build-from-source). Local chat requires ARM64 FP16 and dot product instructions.
+1. Install the development-signed [0.22 APK](https://github.com/lukan-lawslaf/PiCo/releases/download/v0.22/Pico-English.apk) on a compatible ARM64 phone running Android 8 or later, or [build it from source](android/README.md#build-from-source). Local chat requires ARM64 FP16 and dot product instructions.
 2. In airplane mode, tap the keyboard and type or dictate **Set a timer for 10 seconds**. Review the text, tap Send and confirm if prompted.
 3. Ask **How much time is left?** or tap **Tools** for editable examples. Enable notifications for background alerts.
 
@@ -71,7 +85,7 @@ The microphone uses Android's on-device speech recognizer on supported Android 1
 
 ## How Pico routes a request
 
-The diagram describes the **0.16 development build**. Online requests use the selected model. The earlier 0.8 APK routes all photos to Mirage.
+This overview shows how Pico routes chat requests. For launch checks, local playback and cross-app navigation, see the [phone operator guide](docs/phone-operator.md).
 
 ```mermaid
 flowchart TD
@@ -83,6 +97,10 @@ flowchart TD
     REVIEW -->|Photo kept offline| MIR["Mirage → English LFM"] --> O
     REVIEW -->|Cancel| DRAFT["Keep draft"]
     CLOUD -->|Chat| O
+    CLOUD -->|Optional first step for text| WEB["Exa search or page read"] --> SYNTH["Chat model without tools · append sources"] --> O
+    CLOUD -->|Opt-in| OP["Phone operator · selected app or WhatsApp positions"]
+    GL -->|Opt-in| OP
+    OP --> OBS["Refresh controls and report visible changes"]
     CLOUD -->|Tool proposal| VALID["Check schema, argument limits and action count"]
     VALID -->|Pass| SECOND{"Optional OpenRouter Decider check"}
     SECOND -->|Off or allowed| POLICY{"Automatic or approved?"}
@@ -92,7 +110,7 @@ flowchart TD
     EXEC -->|Handoff| V
     GL["Start Gemini Live · separate Google key"] --> MEDIA["Mic with optional camera or Android screen consent"]
     MEDIA --> LIVE["Gemini native voice and captions"]
-    LIVE -->|Supported functions| GV["Validate · review changes during visual sharing"]
+    LIVE -->|Supported functions| GV["Validate · optional Live review"]
     GV -->|Permitted| GR["Android result or handoff status"] --> LIVE
     SECOND -->|Blocked or failed| X
     VALID -->|Fail| X
@@ -126,7 +144,7 @@ flowchart TD
     class A,O output
 ```
 
-[Phone comparison](android/tests/results/registry-check.md) · [Earlier schema tests](android/tests/results/schema-comparison.md). Turn off **Settings → Device actions · Needle offline** for direct LFM chat. When enabled, two approved rules narrow explicit app-opening and dialing requests to one tool. Needle supplies the arguments. Standalone calls to those two functions require an original rule match. Other proposals must agree across both tool orders on names, order and typed arguments. Activity → Route identifies the rule or the two scores. Pico rejects predictions longer than two calls. The model can miss part of a longer request. Review the proposed pair before continuing.
+[Phone comparison](android/tests/results/registry-check.md) · [Earlier schema tests](android/tests/results/schema-comparison.md). Turn off **Settings → Device actions · Chat, Live and offline** for direct LFM chat. When enabled, two approved rules narrow explicit app-opening and dialing requests to one tool. Needle supplies the arguments. Standalone calls to those two functions require an original rule match. Other proposals must agree across both tool orders on names, order and typed arguments. Activity → Route identifies the rule or the two scores. Pico rejects predictions longer than two calls. The model can miss part of a longer request. Review the proposed pair before continuing.
 
 The [router](android/app/src/main/java/dev/pico/assistant/Router.java) uses the same inclusive threshold on both attempts. [Java validation](android/app/src/main/java/dev/pico/assistant/ToolCall.java) checks the model's arguments against the registry and the original words. It can reject calls and cannot choose a substitute function. Generated chat text never runs as a command.
 

@@ -187,6 +187,8 @@ final class GeminiFixtureCheck {
             expect(thinking.events.equals(Arrays.asList("ready", "thinking")), "Intermediate reasoning utterance completed the turn.");
             thinking.receive(new JSONObject().put("serverContent", new JSONObject().put("turnComplete", true).put("interactionStatus", "IDLE")));
             expect(thinking.events.equals(Arrays.asList("ready", "thinking", "turnComplete")), "Live reasoning did not complete on IDLE.");
+            thinking.receive(new JSONObject().put("serverContent", new JSONObject().put("turnComplete",true)));
+            expect(thinking.events.size()==4 && "turnComplete".equals(thinking.events.get(3)), "Missing interaction status left turn open.");
         } finally { thinking.close(); }
         Fixture legacy = new Fixture(loader, "gemini-2.5-flash-native-audio-latest", "Medium", null);
         try {

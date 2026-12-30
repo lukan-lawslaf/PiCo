@@ -1,6 +1,18 @@
-# Pico for Android · 0.16
+# Pico for Android · 0.22
 
-See [the 0.10 guide](../docs/pico-010.md) for action policies, the chat library, Office files, Gemini Live and Studio. The public 0.8 release predates these features.
+Chat and Live can open uniquely matched apps, go Home, go Back, show recent apps and scroll. The navigation controls need the Android Accessibility service. To try playback without a chat provider, enable **Tools → Phone operator → Find the track and play** and choose **Play on device**. The chosen player may use network data. The floating bar shows progress and lets you stop pending actions.
+
+**Device actions · Chat, Live and offline** controls all three modes. Online actions also need **Allow tool proposals**. Live shows the session’s phone-action status. Voice, camera and screen sessions share the same launch tools. An active session with the Android operator connected can request another app while Pico is in the background. Android can still decline a launch.
+
+Online chat keeps the question and displayed failure in the same provider and model’s conversation context. This applies to new failures. Earlier missing turns cannot be recovered from mixed local chat history.
+
+The main chat keeps both sides of the conversation visible. Tap a public HTTPS link, citation or source title to open it. OpenRouter replies appear as they arrive. The activity panel shows elapsed time and actual requests and results. Expand it to review the latest run. Partial drafts and the step display stay out of saved chat history.
+
+**Phone operator → WhatsApp → Open chats by position** lets Chat and Live open one visible conversation by number. The operator checks for a stable list and the resulting conversation view. Opening a chat may mark messages read. Live can continue with the enabled app in front after an app launch. Screen sharing is separate.
+
+**Tools → Phone operator** adds opt-in app navigation to Gemini Live and online text chat, including Nemotron. Pick one supported app, enable the service in Android Accessibility and separately enable online access. Visible labels can contain personal information. For local use, leave online access off and choose **Open with offline controls**. See [setup, developer restrictions and test scope](../docs/phone-operator.md).
+
+See [the 0.10 guide](../docs/pico-010.md) for action policies, the chat library, Office files, Gemini Live and Studio. See the [0.22 release](https://github.com/lukan-lawslaf/PiCo/releases/tag/v0.22) for the signed English APK, model notice and checksum.
 
 Install **build/Pico-English.apk** for the fine-tuned model or **build/Pico.apk** for stock LFM on an ARM64 phone with Android 8 or later. This local test build is signed with a development key. Keep the key private and use the same key for upgrades. App ID is `dev.pico.assistant`.
 
@@ -11,6 +23,18 @@ The 5.7-second welcome plays once on first launcher open. Skip or Back dismisses
 **Settings → Avatar** previews each companion. Tap **Use avatar** to apply it on Home and during the intro. Closing the sheet discards the preview. Original remains the default. Pico draws all five avatars in code. A background worker creates the globe, fabric and light textures for the four new avatars once per process. The picker, Home and intro share these textures. The eyes blink, follow the thinking animation and respond to speech. Earth’s moon completes an orbit in 12 seconds, passing behind the planet and then across its face. Black Hole has flowing bands of light. Ghost’s crown stays still as its fabric moves. Mystic has a woven hood and a pulsing clasp. Only Original has an orbiting star.
 
 **Choose a photo** uses the system picker. Review the crop and tap **Use as background** to pin it on Home and in the intro. Pico stores one metadata-free 720 × 1280 WebP copy (up to 512 KiB) in private storage excluded from Android backup. The original remains untouched. The photo stays out of automatic rotation and is separate from chat attachments. **Remove saved photo** deletes the local copy.
+
+## Live actions and web checks
+
+**Gemini Live** has a separate review switch under Settings → Phone actions. Supported calls run automatically in a session you start, including camera and screen sessions. Turn on **Review Gemini Live actions** before starting if you want a prompt. Disable device actions to prevent calls altogether. Keep other voices and sensitive screens out of sessions. Android permissions, app pickers and final send or dial controls still apply. Live needs the connected operator to request app launches from the background.
+
+Live permits six calls per turn. A rejected batch returns an error to Gemini and leaves the session open. A request to open a player and search for music can use one targeted Android intent. With local playback enabled, Pico also checks the player for a matching result and a separate Play control. A failed app match never silently redirects to a different player.
+
+**Chat** offers [Exa web search and page retrieval](https://exa.ai/docs/get-started/exa-mcp) by default in online text chat. Turn it off in **Settings → Automatic web checks in chat**. The model chooses when to search. Exa receives the current question (up to 2,000 characters) or up to four public HTTPS links from that message. Avoid private or signed links. Pico sends the question and retrieved excerpts to your chat model for a separate answer with phone tools disabled. Your question, answer and sources can appear in later chat context. Automatic checks exclude attachments, chat-only retries, hands-free voice and turns that already ran a device action.
+
+Long-press an answer and choose **Check with Exa** to request a lookup yourself, or **View web sources** to open the cited links. Exa guest access has shared limits. **Settings → Exa web search** lets you save an optional Exa key encrypted with Android Keystore or remove it. Your Exa plan and extra chat completions may incur charges. Pico never switches to a paid Google model when Exa fails.
+
+**Google Search** stays in Studio. Long-press an answer, choose **Check with Google Search**, edit the question and tap **Search with Google**. API charges may apply. Pico requests URL context only for supplied links and checks Google's retrieval status. A listed model may still lack search access. If Google declines the request, the form keeps the model and draft. Choose another model or use **Open Google in browser** to search outside the Gemini API.
 
 ## Online mode and Live voice
 
@@ -46,8 +70,8 @@ Build the helper with `python tests/chat/build_test.py` and install it on the te
 
 ## Offline features from 0.7
 
-- **Settings → Device actions · Needle offline** starts on and persists across launches. Switch it off to send typed and dictated input straight to LFM without tool selection or execution. Pending steps are dropped. Timers already running continue. Offline photo attachments use Mirage and LFM. The offline indicator changes to **Chat only**.
-- **Settings → Review uncertain actions** controls extra review for validated retries, low scores recovered by a second pass and actions without arguments. Pairs always need review. Other validated single actions can run immediately. Memory deletion, permissions and final handoffs can still require review.
+- **Settings → Device actions · Chat, Live and offline** starts on and persists across launches. Switch it off to send typed and dictated input straight to LFM without tool selection or execution. Pending steps are dropped. Timers already running continue. Offline photo attachments use Mirage and LFM. The offline indicator changes to **Chat only**.
+- **Settings → Review uncertain actions** controls extra review for validated retries, low scores recovered by a second pass and actions without arguments. Offline pairs still need review. A single app launch or media request with explicit arguments can run without that extra confirmation. Other validated single actions can run immediately. Memory deletion, permissions and final handoffs can still require review.
 - **Camera → Camera or Gallery** works from the home shortcuts and the message field. Pick or take one photo, review the thumbnail and type a question. Send an empty question for a description, or remove the attachment with its close button. The camera writes a temporary file in Pico's private cache. Pico discards it after analysis, cancellation or removal.
 - **Photo answers** use Mirage to extract the scene, objects and text. LFM2.5-350M answers the submitted question from those observations. It cannot see details Mirage missed. Only the first 1,450 characters of observations enter the image prompt. A validated extract_text tool reads OCR directly. If LFM is unavailable, Pico labels the Mirage fallback. Photo replies never become commands.
 
@@ -136,7 +160,7 @@ The first setup needs Git and internet access. It downloads missing native input
 
 ## Pico English test build
 
-The separate `0.16-english-avatars` build uses the merged Pico English LoRA in the existing Cactus v1.14 runtime. It keeps the same app ID and uses version code 17. In-place updates require the same signing key as the installed app. The default build continues to use the stock INT4 weights. Each build has one LFM bundle. The signed bundle digest selects the metadata cache so that changing models never reuses a different tokenizer.
+The separate `0.22-english-chat` build uses the merged Pico English LoRA in the existing Cactus v1.14 runtime. It keeps the same app ID and uses version code 23. In-place updates require the same signing key as the installed app. The default build continues to use the stock INT4 weights. Each build has one LFM bundle. The signed bundle digest selects the metadata cache so that changing models never reuses a different tokenizer.
 
 Use [the Colab export notebook](../training/final/Pico-English-Export.ipynb) to inspect or reproduce the merge from the verified adapter. It checks a next-token prediction against the unmerged adapter, then converts in a fresh directory. The distributed ZIP is pinned by both its archive checksum and its model content. A newly generated ZIP may differ because of timestamps. Review and verify a new export separately before replacing pins.
 

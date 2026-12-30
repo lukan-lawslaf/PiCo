@@ -21,7 +21,10 @@ final class GeminiSettings {
     boolean saved() { return prefs.contains("ciphertext"); }
     String model() { return prefs.getString("model",DEFAULT_MODEL); }
     String liveEffort() { return prefs.getString("liveEffort", GeminiModels.DEFAULT); }
-    String searchModel() { return prefs.getString("searchModel", GoogleStudio.SEARCH_MODEL); }
+    String searchModel() {
+        String id=prefs.getString("searchModel", "");
+        return id.isEmpty() ? GoogleStudio.SEARCH_MODEL : id;
+    }
     String searchEffort() { return prefs.getString("searchEffort", GeminiModels.DEFAULT); }
     String imageEffort() { return prefs.getString("imageEffort", GeminiModels.DEFAULT); }
     String imageModel() { return prefs.getString("imageModel", GoogleStudio.IMAGE_MODEL); }
@@ -89,13 +92,11 @@ final class GeminiSettings {
         }
     }
 
-    // Do not offer a rejected default again on the next request, even if models.list still names it.
+    // Only image generation invalidates a selection. Search access can depend on the requested tools.
     void rejected(String checkedKey, GeminiModels.Purpose purpose, String model) {
         synchronized (WRITE_LOCK) {
             try {
                 if (!saved() || !checkedKey.equals(key())) return;
-                if (purpose == GeminiModels.Purpose.SEARCH && model.equals(searchModel()))
-                    prefs.edit().putString("searchModel", "").remove("searchEffort").apply();
                 if (purpose == GeminiModels.Purpose.IMAGE && model.equals(imageModel()))
                     prefs.edit().putString("imageModel", "").remove("imageEffort").apply();
             } catch (Exception ignored) { /* Changing credentials must not mask the original failure. */ }
@@ -105,6 +106,7 @@ final class GeminiSettings {
     private void writeKey(SharedPreferences.Editor edit, String key) throws Exception {
         if(key.isEmpty() && !saved()) throw new IllegalArgumentException("Enter your Gemini API key.");
         if(!key.isEmpty()) {
+            edit.remove("chatSearch");
             if(!key.matches("[a-zA-Z0-9_.-]{16,256}")) throw new IllegalArgumentException("Invalid Google API key format.");
             Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.ENCRYPT_MODE,CloudSettings.secret(ALIAS,true));

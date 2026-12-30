@@ -39,15 +39,30 @@ final class ActionGate {
         } finally { ticket.decline();waiting=null; }
     }
     void cancel() {
+        PhoneOperator.close(this);
         Pending ticket=waiting;
         if(ticket!=null) ticket.decline();
         if(dialog!=null) dialog.dismiss();
     }
     private boolean allowed() {
-        return current.getAsBoolean() && activity.canExecuteOnline();
+        return current.getAsBoolean() && activity.canExecuteOnline(PhoneOperator.owns(this));
     }
     private void request(Pending ticket,ToolCall[] steps,int offset) {
         if(!allowed() || ticket.decided.get()) { ticket.decline();return; }
+        if(steps.length==1 && (OperatorScreen.tool(steps[0].name) || "play_music".equals(steps[0].name))){
+            boolean review=DeviceStep.needsReview(activity,steps,false);
+            if(review)activity.workStage("Waiting for your review");
+            PhoneOperator.dispatch(this,steps[0],review,
+                    ()->!ticket.decided.get() && allowed() && OperatorApps.permitted(activity,steps[0]),
+                    ()->{ticket.decline();activity.stopOperator(this);},outcome->{
+                        if(!ticket.decided.compareAndSet(false,true))return;
+                        try{
+                            ticket.results=new DeviceStep.Outcome[]{outcome};
+                            activity.observed(steps[0],outcome,offset+1);
+                        }finally{ticket.signal.countDown();}
+                    });
+            return;
+        }
         Runnable run=()->{
             if(!ticket.decided.compareAndSet(false,true))return;
             try {
@@ -63,6 +78,7 @@ final class ActionGate {
             } finally { ticket.signal.countDown(); }
         };
         if(!DeviceStep.needsReview(activity,steps,false)) { run.run();return; }
+        activity.workStage("Waiting for your review");
         activity.pauseTurnVoice();
         dialog=new AlertDialog.Builder(activity).setTitle("Review phone actions")
                 .setMessage(DeviceStep.preview(steps)+"Pico will share the status of these steps with your chat model.")

@@ -150,6 +150,68 @@ final class GoogleStudioCheck {
         failures(parseSearch, candidate(parts, new JSONObject().put("groundingChunks",
                 new JSONArray().put(source("file:///private", "Invalid")))));
         out.putBoolean("google_search_fixture", true);
+        expect(search.getJSONArray("tools").length()==1,"Unexpected URL context without a link");
+        JSONObject linked=(JSONObject)searchBody.invoke(null,"Read https://source.example/latest");
+        expect(linked.getJSONArray("tools").getJSONObject(1).has("urlContext"),"Link retrieval unavailable");
+        Method read=method(type,"parseGrounded",JSONObject.class,String.class);
+        String url="https://source.example/latest";
+        JSONObject page=new JSONObject().put("retrievedUrl",url).put("urlRetrievalStatus","URL_RETRIEVAL_STATUS_SUCCESS");
+        JSONObject response=candidate(parts,null);
+        response.getJSONArray("candidates").getJSONObject(0).put("urlContextMetadata",
+                new JSONObject().put("urlMetadata",new JSONArray().put(page)));
+        Object direct=read.invoke(null,response,"Read "+url);
+        expect(field(direct,"text").contains(url),"Verified URL was omitted");
+        page.put("urlRetrievalStatus","URL_RETRIEVAL_STATUS_ERROR");
+        response.getJSONArray("candidates").getJSONObject(0).put("groundingMetadata",grounding);
+        try{
+            read.invoke(null,response,"Read "+url);
+            throw new AssertionError("Search results substituted for failed page access.");
+        } catch(InvocationTargetException e){expect(e.getCause() instanceof java.io.IOException,"URL failure");}
+        Class<?> client=test.getTargetContext().getClassLoader().loadClass("dev.pico.assistant.CloudClient");
+        Method valid=method(client,"validSearch",JSONArray.class);
+        JSONObject web=new JSONObject().put("name","verify_on_web").put("arguments","{}");
+        JSONArray calls=new JSONArray().put(new JSONObject().put("function",web).put("type","function"));
+        expect((boolean)valid.invoke(null,calls),"Web tool unavailable");
+        web.put("arguments","{\"query\":\"latest stable Android WorkManager release version date\"}");
+        expect((boolean)valid.invoke(null,calls),"Nemotron web tool query rejected");
+        for(String bad:new String[]{"{\"query\":false}","{\"url\":\"https://source.example\"}","{} {}","{\"query\":\"q\",\"action\":\"run\"}"}){
+            web.put("arguments",bad);
+            expect(!(boolean)valid.invoke(null,calls),"Invalid web arguments accepted");
+        }
+        web.put("arguments","{}");
+        expect(!(boolean)valid.invoke(null,calls.put(new JSONObject())),"Mixed search and phone actions accepted");
+        out.putBoolean("web_check_fixture",true);
+        Class<?> exa=test.getTargetContext().getClassLoader().loadClass("dev.pico.assistant.ExaSearch");
+        Method parse=method(exa,"parse",JSONObject.class,java.util.Set.class);
+        Method decode=method(exa,"readReply",java.io.InputStream.class);
+        String item="Title: Example\nURL: "+url+"\nHighlights:\nA test excerpt";
+        JSONObject part=new JSONObject().put("type","text").put("text",item+"\n\n---\n\n"+item);
+        JSONObject data=new JSONObject().put("content",new JSONArray().put(part));
+        JSONObject rpc=new JSONObject().put("id",1).put("result",data);
+        for(String wire:new String[]{rpc.toString(),"event: message\r\ndata: "+rpc+"\r\n\r\n"}){
+            Object decoded=decode.invoke(null,new java.io.ByteArrayInputStream(wire.getBytes(StandardCharsets.UTF_8)));
+            Object found=parse.invoke(null,decoded,java.util.Collections.emptySet());
+            String citations=RouteCheck.field(found,"sources").toString();
+            expect(citations.contains("[1] Example") && !citations.contains("[2]"),"Exa duplicate sources");
+            JSONObject body=new JSONObject().put("tools",calls).put("tool_choice","auto").put("messages","prior");
+            method(client,"provideEvidence",JSONObject.class,String.class,found.getClass()).invoke(null,body,"Q",found);
+            expect(!body.has("tools") && !body.has("tool_choice") && body.toString().contains("A test excerpt")
+                    && !body.toString().contains("prior"),"Exa synthesis isolation");
+        }
+        part.put("text","# Page title\nURL: "+url+"\n\nPage content");
+        parse.invoke(null,rpc,java.util.Collections.singleton(url));
+        part.put("text",part.getString("text")+"\n\n# Second\nURL: "+url+"/2\n\nSecond page");
+        parse.invoke(null,rpc,new java.util.HashSet<>(Arrays.asList(url,url+"/2")));
+        for(String invalid:new String[]{"wrong link","unsafe","limit","no results"}){
+            if(invalid.equals("unsafe"))part.put("text","Title: Unsafe\nURL: https://127.0.0.1/private\n\nBody");
+            if(invalid.equals("limit"))data.put("_meta",new JSONObject().put("ai.exa/rateLimited",true));
+            if(invalid.equals("no results")){data.remove("_meta");part.put("text","No results");}
+            try{
+                parse.invoke(null,rpc,invalid.equals("wrong link")?java.util.Collections.singleton(url+"/other"):java.util.Collections.emptySet());
+                throw new AssertionError("Accepted "+invalid);
+            }catch(InvocationTargetException e){expect(e.getCause() instanceof java.io.IOException,"Exa failure");}
+        }
+        out.putBoolean("exa_fixture",true);
 
         byte[] image = image();
         String base64 = Base64.encodeToString(image, Base64.NO_WRAP);
