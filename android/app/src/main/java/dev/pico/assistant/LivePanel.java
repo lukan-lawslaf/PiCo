@@ -38,7 +38,7 @@ final class LivePanel {
     private final Runnable poll = this::refresh;
     private Dialog dialog;
     private LinearLayout panel, modeButtons, review;
-    private TextView modeTitle, state, clock, captions, mute, video, stop, reviewText, approve, decline;
+    private TextView modeTitle, state, clock, captions, mute, output, video, stop, reviewText, approve, decline;
     private ScrollView bodyScroll, transcriptScroll;
     private String mode = GeminiService.AUDIO, pendingMode, lastTranscript = "";
     private Intent projectionGrant;
@@ -360,6 +360,15 @@ final class LivePanel {
             add(panel, buttons(mute, video));
         }
         space(panel, 8);
+        output=button("Use phone speaker", CARD, TEXT, () -> {
+            GeminiService current=GeminiService.active;
+            if(current!=service)return;
+            DeviceStep.Outcome result=current.route(!current.speakerRequested());
+            Toast.makeText(a,result.message,Toast.LENGTH_SHORT).show();
+            refresh();
+        });
+        add(panel,output);
+        space(panel,8);
         stop = button("End Live session", RED_BG, RED, () -> {
             GeminiService current = GeminiService.active;
             if (current != null) current.end("Live ended.");
@@ -437,6 +446,7 @@ final class LivePanel {
         clock.setText(String.format(Locale.US, "%d:%02d left", remaining / 60, remaining % 60));
         clock.setTextColor(remaining <= 60 ? RED : MUTED);
         String micAction = service.muted ? "Unmute microphone" : "Mute microphone";
+        output.setText(service.speakerRequested()?"Use automatic audio output":"Use phone speaker");
         mute.setText(micAction);
         mute.setContentDescription(micAction);
         if (video != null) {

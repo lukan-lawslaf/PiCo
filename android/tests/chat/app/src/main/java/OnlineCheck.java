@@ -150,9 +150,9 @@ final class OnlineCheck {
         check(messages.length()==42 && "question7".equals(messages.getJSONObject(1).getString("content"))
                 && "answer26".equals(messages.getJSONObject(40).getString("content")),"20 complete exchanges");
         boolean web=c.getSharedPreferences("exa",0).getBoolean("automatic",true);
-        check(body.getInt("max_tokens")==8192 && body.getJSONArray("tools").length()==(web?53:52),"text tools and budget");
+        check(body.getInt("max_tokens")==8192 && body.getJSONArray("tools").length()==(web?55:54),"text tools and budget");
         JSONObject voice=(JSONObject)req.invoke(online,"hello",true,null,"text");
-        check(voice.getJSONArray("tools").length()==52,"manual speech unexpectedly offered web checks");
+        check(voice.getJSONArray("tools").length()==54,"manual speech unexpectedly offered web checks");
         JSONArray images=new JSONArray().put("data:image/png;base64,AAAA");
         JSONObject visual=(JSONObject)req.invoke(online,"hello",false,images,"image");
         check(!visual.has("tools") && !visual.has("tool_choice"),"attachment offered phone actions");

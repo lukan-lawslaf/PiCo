@@ -191,9 +191,10 @@ final class PhoneTools {
         }
     }
 
-    private static void openSettings(MainActivity activity, String section) {
+    static String settingsAction(String section) {
         String action;
         switch (section.trim().toLowerCase(Locale.ROOT)) {
+            case "alarms": return android.provider.AlarmClock.ACTION_SHOW_ALARMS;
             case "":
             case "main":
             case "general":
@@ -214,10 +215,14 @@ final class PhoneTools {
             case "accessibility": action = Settings.ACTION_ACCESSIBILITY_SETTINGS; break;
             case "location": action = Settings.ACTION_LOCATION_SOURCE_SETTINGS; break;
             case "security": action = Settings.ACTION_SECURITY_SETTINGS; break;
-            default:
-                activity.reply("I can’t open that Settings section.");
-                return;
+            default: return null;
         }
+        return action;
+    }
+
+    private static void openSettings(MainActivity activity, String section) {
+        String action=settingsAction(section);
+        if(action==null){activity.reply("I can’t open that Settings section.");return;}
         boolean opened = launch(activity, new Intent(action));
         if (!opened && Settings.ACTION_ALL_APPS_NOTIFICATION_SETTINGS.equals(action)) {
             opened = launch(activity, new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -334,8 +339,10 @@ final class PhoneTools {
                 if (number == null) {
                     activity.reply("Save the contact’s phone number with its country code to open WhatsApp.");
                 } else {
-                    dialog.setTitle("Open WhatsApp chat?").setMessage(contact.name + "\n" + number)
-                            .setPositiveButton("Open WhatsApp", (box, button) -> openWhatsApp(activity, contact.name, number))
+                    boolean draft=!request.text.isEmpty();
+                    dialog.setTitle(draft?"Review WhatsApp draft":"Open WhatsApp chat?")
+                            .setMessage(contact.name + "\n" + number + (draft?"\n\n"+request.text:""))
+                            .setPositiveButton("Open WhatsApp", (box, button) -> openWhatsApp(activity, contact.name, number,request.text))
                             .setNegativeButton("Cancel", null).show();
                 }
                 break;
@@ -359,11 +366,17 @@ final class PhoneTools {
         return number != null && number.matches("\\+[1-9][0-9]{6,14}") ? number : null;
     }
 
-    private static void openWhatsApp(MainActivity activity, String name, String number) {
-        Uri chat = new Uri.Builder().scheme("https").authority("wa.me").appendPath(number.substring(1)).build();
+    static Uri whatsappUri(String number,String text){
+        Uri.Builder chat=new Uri.Builder().scheme("https").authority("wa.me").appendPath(number.substring(1));
+        if(!text.isEmpty())chat.appendQueryParameter("text",text);
+        return chat.build();
+    }
+
+    private static void openWhatsApp(MainActivity activity, String name, String number,String text) {
+        Uri chat = whatsappUri(number,text);
         Intent link = new Intent(Intent.ACTION_VIEW, chat).setPackage("com.whatsapp");
         boolean opened = launch(activity, link) || launch(activity, link.setPackage("com.whatsapp.w4b"));
-        activity.reply(opened ? "Opening WhatsApp for " + name + "."
+        activity.reply(opened ? "Opening WhatsApp for " + name + (text.isEmpty()?".":". Check the draft and tap Send yourself.")
                 : "I couldn’t open a WhatsApp app for that number.");
     }
 

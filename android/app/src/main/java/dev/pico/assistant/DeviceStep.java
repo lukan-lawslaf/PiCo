@@ -70,7 +70,7 @@ final class DeviceStep {
     static boolean liveSupported(String name) {
         if(kind(name)!=HANDOFF) return true;
         switch(name) {
-            case "navigate_phone": case "open_app": case "open_settings": case "set_alarm": case "open_whatsapp_chat":
+            case "navigate_phone": case "review_gmail": case "search_browser": case "set_live_output": case "open_app": case "open_settings": case "set_alarm": case "open_whatsapp_chat":
             case "dial_contact": case "draft_message": case "draft_email": case "show_map":
             case "navigate_to": case "set_reminder": case "create_event": case "open_website":
             case "play_music": case "control_music": case "toggle_flashlight": case "open_instagram_reels": return true;
@@ -87,7 +87,7 @@ final class DeviceStep {
         if("set_volume".equals(call.name)) return extra || call.args.optInt("percent")>65;
         switch(call.name) {
             case "open_app": case "open_instagram_reels": case "play_music": case "control_music":
-            case "navigate_phone": return false;
+            case "navigate_phone": case "review_gmail": case "search_browser": return false;
             case "open_settings": case "show_map": case "set_theme": case "toggle_flashlight": return extra;
             default: return true;
         }

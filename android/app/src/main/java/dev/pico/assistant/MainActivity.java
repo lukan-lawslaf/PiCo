@@ -1129,6 +1129,7 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
         GeminiSettings gemini=new GeminiSettings(this);
         link(models,"spark",Panels.LILAC,"Gemini Live & Studio",
                 gemini.saved()?"Models and thinking":"Connect your Google key",this::geminiSettings);
+        link(models,"shelf",Panels.MINT,"Gmail & shared text","Review an excerpt on this phone",()->startActivity(new Intent(this,ExcerptActivity.class)));
         link(models,"tools",Panels.PEACH,"Personalize answers",null,this::personalize);
         ExaSettings exa=new ExaSettings(this);
         Switch web=setting(models,"Automatic web checks in chat",exa.automatic());
@@ -1975,10 +1976,10 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
                 "Your provider may log this request or charge for it. Avoid private information.";
         AlertDialog.Builder confirm=new AlertDialog.Builder(this)
                 .setTitle(pdf?"Send PDF pages?":"Send this photo?")
-                .setMessage(provider.model+"\n"+host+"\n\n"+
+                .setMessage(modelName()+" · "+host+"\n\n"+
                         (pdf?"Send up to four page images from the starting page. PDF limit 32 MiB.":
                         "Send the image without camera metadata.")+
-                        " Your question and recent online chat go with it. Only the conversation text is reused later. Phone actions are disabled for this turn.\n\n"+warning)
+                        " Includes your question and recent chat. No phone actions. One automatic retry if the provider is busy.\n\n"+warning)
                 .setNegativeButton("Cancel",null);
         EditText first=new EditText(this);
         if(pdf) {
@@ -1998,6 +1999,17 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
             sendAttachment(question,true,page);
         });
         attachmentReview=confirm.show();
+        Window window=attachmentReview.getWindow();
+        if(window!=null)window.setBackgroundDrawable(Panels.rounded(this,Panels.BG,24));
+        TextView details=attachmentReview.findViewById(android.R.id.message);
+        if(details!=null){details.setTextColor(Panels.SUB);details.setTextSize(15);details.setLineSpacing(dp(3),1);}
+        for(int index:new int[]{-1,-2,-3}){
+            Button button=attachmentReview.getButton(index);
+            if(button!=null){
+                button.setAllCaps(false);button.setTextColor(index==-1?Panels.BG:Panels.ACCENT);
+                if(index==-1)button.setBackground(Panels.rounded(this,Panels.ACCENT,22));
+            }
+        }
         attachmentReview.setOnDismissListener(d->attachmentReview=null);
     }
 
@@ -2080,16 +2092,21 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
             } catch(Exception unavailable) {
                 result=new Router.Result(null,"Couldn’t unlock the API key. Save it again in Settings.",
                         "Keystore unavailable",false,false);
-            } finally {
-                if(selected!=null) PhotoCapture.discard(app,selected);
             }
             Router.Result decision=result;
             ui.post(()->{
-                if(inFlight!=client) return;
+                boolean restore=selected!=null && !decision.chat && !client.stopped() && inFlight==client
+                        && !isFinishing() && !isDestroyed() && photo==null;
+                if(selected!=null && !restore)PhotoCapture.discard(app,selected);
+                if(inFlight!=client || isDestroyed() || isFinishing())return;
                 PhoneOperator.close(gate);
                 inFlight=null;gate=null;progress="";
                 analyzing=false;
                 completeTurn(text,decision,live);
+                if(restore){
+                    attach(selected,page>0);edit(text,false);
+                    toast("Attachment kept in your draft.");
+                }
             });
         });
     }
@@ -2112,12 +2129,20 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
         if(provider.enabled) {
             if(online!=null)restored=online.snapshot();
             online=null;
-            toast("No connection. Using offline Pico for this request.");
+            // The persistent Auto · Local badge already shows the active route.
         }
         speech.setOnlineLanguage(null);
 
         ui.removeCallbacks(releaseChat);
-        if (chat==null) chat=new Lfm(this);
+        if (chat==null) {
+            chat=new Lfm(this);
+            // Restore only adjacent local exchanges, never imported attachments or cloud history.
+            int first=history.size()-1;
+            while(first>=2 && first>history.size()-7 && "Local · LFM".equals(sources.get(first-1))
+                    && history.get(first-2).startsWith("U") && history.get(first-1).startsWith("P"))first-=2;
+            for(int i=first;i+1<history.size()-1;i+=2)
+                chat.rememberTurn(history.get(i).substring(1),history.get(i+1).substring(1));
+        }
         Router router=new Router(needleEnabled?new Needle(this):null,chat);
         busy=true;
         generating=false;
@@ -2147,6 +2172,7 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
             busy=generating=false;
             if(online!=null)restored=online.snapshot();
             online=null;
+            chat=null;
             lastRoute="Live stopped · result discarded";
             showStatus();
             return;
@@ -2338,12 +2364,8 @@ public final class MainActivity extends Activity implements SpeechIO.Listener {
                             .putExtra(Intent.EXTRA_SUBJECT,call.args.getString("subject")).putExtra(Intent.EXTRA_TEXT,call.args.getString("text"));
                     startActivity(email);reply("Email draft opened. Review it before sending.");break;
                 }
-                case "navigate_to": case "show_map": {
-                    String query=Uri.encode(call.args.getString("place"));
-                    Uri target=Uri.parse("show_map".equals(call.name)?"geo:0,0?q="+query:
-                            "https://www.google.com/maps/dir/?api=1&destination="+query);
-                    startActivity(new Intent(Intent.ACTION_VIEW,target));reply("Opened the map request.");break;
-                }
+                case "review_gmail": case "search_browser": case "navigate_to": case "show_map":
+                    appResult(original,AndroidHandoff.dispatch(this,call).message);break;
                 case "create_pdf":
                     exportPdf(call.args.getString("title"),call.args.getString("title")+"\n\n"+call.args.getString("text"));
                     break;

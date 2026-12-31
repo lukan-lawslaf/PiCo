@@ -69,13 +69,17 @@ public final class DeviceActions {
     }
 
     static String openAlarm(Activity activity, LocalTime time) {
-        Intent alarm = new Intent(AlarmClock.ACTION_SET_ALARM)
-                .putExtra(AlarmClock.EXTRA_HOUR, time.getHour())
-                .putExtra(AlarmClock.EXTRA_MINUTES, time.getMinute())
-                .putExtra(AlarmClock.EXTRA_SKIP_UI, false);
+        Intent alarm = alarmIntent(time);
         String displayed = displayTime(activity, time);
         return launch(activity, alarm) ? "Check the " + displayed + " alarm in Clock."
                 : "I couldn't open Clock to set that alarm.";
+    }
+
+    static Intent alarmIntent(LocalTime time) {
+        return new Intent(AlarmClock.ACTION_SET_ALARM)
+                .putExtra(AlarmClock.EXTRA_HOUR, time.getHour())
+                .putExtra(AlarmClock.EXTRA_MINUTES, time.getMinute())
+                .putExtra(AlarmClock.EXTRA_SKIP_UI, false);
     }
 
     static final class Match {
@@ -242,7 +246,7 @@ public final class DeviceActions {
                 ? "Opening " + match.label + "." : "I couldn't open " + match.label + ".";
     }
 
-    private static boolean launch(android.content.Context activity, Intent intent) {
+    static boolean launch(android.content.Context activity, Intent intent) {
         try {
             if(!(activity instanceof Activity))intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             activity.startActivity(intent);

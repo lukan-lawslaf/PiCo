@@ -11,6 +11,26 @@ final class LiveCalls {
 
     void finishTurn() { used=0; changes.clear(); operating=false;rowOpened=false; }
 
+    private boolean responseEnded;
+    // Gemini can close multiple response segments before the next user speaks.
+    // Output, interruptions and tool responses alone cannot authorize another mutation.
+    void outputEnded(){responseEnded=true;}
+    void inputStarted(){
+        if(responseEnded){finishTurn();responseEnded=false;}
+    }
+
+    private static String effect(ToolCall step){
+        switch(step.name){
+            case "open_app":return "app:"+step.args.optString("app").trim().toLowerCase(java.util.Locale.ROOT);
+            case "set_alarm":return "alarm:"+CancelRequest.alarmTime(step.args.optString("time"));
+            case "open_settings":return "settings:"+PhoneTools.settingsAction(step.args.optString("section"));
+            case "control_music":
+                String action=step.args.optString("action");
+                return "transport:"+("skip".equals(action)?"next":action);
+            default:return CloudClient.fingerprint(step);
+        }
+    }
+
     static final class Batch {
         final JSONArray raw;
         final ToolCall[] steps;
@@ -42,7 +62,8 @@ final class LiveCalls {
             JSONObject args=raw.has("args")?raw.optJSONObject("args"):new JSONObject();
             ToolCall step=null;
             try {
-                if(DeviceStep.liveSupported(name))step=registry.validate(name,args);
+                if("set_live_output".equals(name))step=ToolCall.validate(name,args,CloudTools.outputSchema());
+                else if(DeviceStep.liveSupported(name))step=registry.validate(name,args);
             } catch(JSONException invalid) {
                 return new Batch(calls,null,"Invalid action arguments. Ask for clarification.");
             }
@@ -54,7 +75,7 @@ final class LiveCalls {
                     return new Batch(calls,null,"Inspect the app first. One screen call at a time.");
             } else if(operating)return new Batch(calls,null,"Screen tasks cannot call other tools.");
             if(DeviceStep.kind(name)!=DeviceStep.READ) {
-                String key=CloudClient.fingerprint(step);
+                String key=effect(step);
                 if(changes.contains(key) || !proposed.add(key))
                     return new Batch(calls,null,"Repeated change blocked. Do not retry.");
             }

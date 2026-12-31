@@ -89,7 +89,71 @@ final class AgentCheck {
                 "error")==null,"new request after reset");
         check(RouteCheck.field(accept.invoke(ledger,book,new JSONArray().put(fn("bad","set_volume",
                 new JSONObject().put("percent",201))),true,false),"error")!=null,"invalid volume");
+        finish.invoke(ledger);
+        Method output=RouteCheck.method(type,"outputEnded"),input=RouteCheck.method(type,"inputStarted");
+        for(String[] sample:new String[][]{{"open_app","app","Spotify","spotify"},
+                {"control_music","action","pause","pause"},{"set_alarm","time","noon","12:00 PM"}}){
+            String name=sample[0];
+            JSONArray initial=new JSONArray().put(fn(name+"1",name,new JSONObject().put(sample[1],sample[2])));
+            check(RouteCheck.field(accept.invoke(ledger,book,initial,true,false),"error")==null,"first "+name);
+            output.invoke(ledger);output.invoke(ledger);
+            JSONArray echo=new JSONArray().put(fn(name+"2",name,new JSONObject().put(sample[1],sample[3])));
+            Object blocked=accept.invoke(ledger,book,echo,true,false);
+            check(String.valueOf(RouteCheck.field(blocked,"error")).contains("Repeated"),"duplicate "+name);
+            input.invoke(ledger);
+            JSONArray fresh=new JSONArray().put(fn(name+"3",name,new JSONObject().put(sample[1],sample[3])));
+            check(RouteCheck.field(accept.invoke(ledger,book,fresh,true,false),"error")==null,"fresh "+name);
+            finish.invoke(ledger);
+        }
+        Class<?> handoff=loader.loadClass("dev.pico.assistant.AndroidHandoff");
+        String terms="watches & bands #1";
+        android.content.Intent search=(android.content.Intent)RouteCheck.method(handoff,"browser",String.class,String.class)
+                .invoke(null,terms,"Chrome");
+        check("com.android.chrome".equals(search.getPackage()) && terms.equals(search.getData().getQueryParameter("q"))
+                && "www.google.com".equals(search.getData().getHost()),"browser search encoded");
+        Class<?> phone=loader.loadClass("dev.pico.assistant.PhoneTools");
+        android.net.Uri draft=(android.net.Uri)RouteCheck.method(phone,"whatsappUri",String.class,String.class)
+                .invoke(null,"+15550000000","Hello & goodbye?");
+        check("Hello & goodbye?".equals(draft.getQueryParameter("text")) && "wa.me".equals(draft.getHost()),"draft");
+        check(android.provider.AlarmClock.ACTION_SHOW_ALARMS.equals(RouteCheck.method(phone,"settingsAction",String.class)
+                .invoke(null,"alarms")),"alarm list");
+        android.content.Intent alarm=(android.content.Intent)RouteCheck.method(loader.loadClass("dev.pico.assistant.DeviceActions"),
+                "alarmIntent",java.time.LocalTime.class).invoke(null,java.time.LocalTime.NOON);
+        check(alarm.getIntExtra(android.provider.AlarmClock.EXTRA_HOUR,-1)==12 && !alarm.getBooleanExtra(
+                android.provider.AlarmClock.EXTRA_SKIP_UI,true),"noon alarm");
+        Method retry=RouteCheck.method(loader.loadClass("dev.pico.assistant.CloudClient"),"retryDelay",String.class);
+        check((int)retry.invoke(null,"2")==2000 && (int)retry.invoke(null,"20")==-1,"bounded retry");
+        for(String value:new String[]{"speaker","auto","other"}){
+            finish.invoke(ledger);
+            Object audio=accept.invoke(ledger,book,new JSONArray().put(fn(value,"set_live_output",
+                    new JSONObject().put("output",value))),true,false);
+            check((RouteCheck.field(audio,"error")!=null)==value.equals("other"),"output validation");
+        }
         out.putBoolean("live_recovery",true);
+        check(android.provider.Settings.ACTION_SETTINGS.equals(RouteCheck.method(phone,"settingsAction",String.class)
+                .invoke(null,"")),"default settings");
+        Method excerpt=RouteCheck.method(loader.loadClass("dev.pico.assistant.ExcerptActivity"),"excerpt",android.content.Intent.class);
+        android.content.Intent share=new android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(android.content.Intent.EXTRA_TEXT,"  Synthetic meeting on Friday  ");
+        check("Synthetic meeting on Friday".equals(excerpt.invoke(null,share)),"text share");
+        check("".equals(excerpt.invoke(null,share.setType("image/png"))),"non-text share");
+        share.setAction(android.content.Intent.ACTION_PROCESS_TEXT).setType("text/plain")
+                .putExtra(android.content.Intent.EXTRA_PROCESS_TEXT,"Selected words");
+        check("Selected words".equals(excerpt.invoke(null,share)),"text selection");
+        check("".equals(excerpt.invoke(null,share.putExtra(android.content.Intent.EXTRA_PROCESS_TEXT,new String(new char[1601])))),"excerpt bound");
+        java.util.ArrayList<android.content.Intent> launches=new java.util.ArrayList<>();
+        Context background=new android.content.ContextWrapper(c){
+            @Override public void startActivity(android.content.Intent i){launches.add(i);}
+        };
+        Method dispatch=RouteCheck.method(handoff,"dispatch",Context.class,loader.loadClass("dev.pico.assistant.ToolCall"));
+        Method validate=RouteCheck.method(book.getClass(),"validate",String.class,JSONObject.class);
+        Object list=validate.invoke(book,"open_settings",new JSONObject().put("section","alarms"));
+        Object set=validate.invoke(book,"set_alarm",new JSONObject().put("time","noon"));
+        for(Object command:new Object[]{list,set})dispatch.invoke(null,background,command);
+        check(launches.size()==2 && android.provider.AlarmClock.ACTION_SHOW_ALARMS.equals(launches.get(0).getAction())
+                && android.provider.AlarmClock.ACTION_SET_ALARM.equals(launches.get(1).getAction())
+                && (launches.get(1).getFlags()&android.content.Intent.FLAG_ACTIVITY_NEW_TASK)!=0,"background Clock handoffs");
+        out.putBoolean("operator_023",true);
         Method interrupted=RouteCheck.method(type,"interrupted",JSONArray.class,JSONArray.class);
         JSONArray partial=new JSONArray().put(new JSONObject().put("id","read0").put("response",new JSONObject().put("status","completed")));
         JSONArray recovered=(JSONArray)interrupted.invoke(null,readings,partial);

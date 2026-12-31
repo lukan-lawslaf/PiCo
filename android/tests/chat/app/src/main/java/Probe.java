@@ -175,13 +175,23 @@ public class Probe extends Instrumentation {
         Bundle result = new Bundle();
         try {
             Context c = getTargetContext();
+            if ("recovery23".equals(checks.getString("suite"))) {
+                RecoveryCheck.run(c,result);
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
+            if ("offline_followup".equals(checks.getString("suite"))) {
+                OfflineFollowupCheck.run(c, result);
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
             if ("ordered_fixture".equals(checks.getString("suite"))) {
                 AgentCheck.orderedFixture(this,result);
                 finish(Activity.RESULT_OK,result);
                 return;
             }
             if ("live_text_tools".equals(checks.getString("suite"))) {
-                new LiveTextCheck(c,result).run();
+                new LiveTextCheck(c,result).run("operator23".equals(checks.getString("mode")));
                 finish(Activity.RESULT_OK,result);
                 return;
             }

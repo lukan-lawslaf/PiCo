@@ -1,4 +1,4 @@
-# Pico for Android · 0.22
+# Pico for Android · 0.23
 
 Chat and Live can open uniquely matched apps, go Home, go Back, show recent apps and scroll. The navigation controls need the Android Accessibility service. To try playback without a chat provider, enable **Tools → Phone operator → Find the track and play** and choose **Play on device**. The chosen player may use network data. The floating bar shows progress and lets you stop pending actions.
 
@@ -12,7 +12,7 @@ The main chat keeps both sides of the conversation visible. Tap a public HTTPS l
 
 **Tools → Phone operator** adds opt-in app navigation to Gemini Live and online text chat, including Nemotron. Pick one supported app, enable the service in Android Accessibility and separately enable online access. Visible labels can contain personal information. For local use, leave online access off and choose **Open with offline controls**. See [setup, developer restrictions and test scope](../docs/phone-operator.md).
 
-See [the 0.10 guide](../docs/pico-010.md) for action policies, the chat library, Office files, Gemini Live and Studio. See the [0.22 release](https://github.com/lukan-lawslaf/PiCo/releases/tag/v0.22) for the signed English APK, model notice and checksum.
+See [the 0.10 guide](../docs/pico-010.md) for action policies, the chat library, Office files, Gemini Live and Studio. See the [0.23 release](https://github.com/lukan-lawslaf/PiCo/releases/tag/v0.23) for the signed English APK, model notice and checksum.
 
 Install **build/Pico-English.apk** for the fine-tuned model or **build/Pico.apk** for stock LFM on an ARM64 phone with Android 8 or later. This local test build is signed with a development key. Keep the key private and use the same key for upgrades. App ID is `dev.pico.assistant`.
 
@@ -23,6 +23,16 @@ The 5.7-second welcome plays once on first launcher open. Skip or Back dismisses
 **Settings → Avatar** previews each companion. Tap **Use avatar** to apply it on Home and during the intro. Closing the sheet discards the preview. Original remains the default. Pico draws all five avatars in code. A background worker creates the globe, fabric and light textures for the four new avatars once per process. The picker, Home and intro share these textures. The eyes blink, follow the thinking animation and respond to speech. Earth’s moon completes an orbit in 12 seconds, passing behind the planet and then across its face. Black Hole has flowing bands of light. Ghost’s crown stays still as its fabric moves. Mystic has a woven hood and a pulsing clasp. Only Original has an orbiting star.
 
 **Choose a photo** uses the system picker. Review the crop and tap **Use as background** to pin it on Home and in the intro. Pico stores one metadata-free 720 × 1280 WebP copy (up to 512 KiB) in private storage excluded from Android backup. The original remains untouched. The photo stays out of automatic rotation and is separate from chat attachments. **Remove saved photo** deletes the local copy.
+
+## Changes in 0.23
+
+Live replies use media volume and normally follow Android’s audio output. Tap **Use phone speaker** in the Live panel for a session-only speaker preference. Tap **Use automatic audio output** to return to the system route. Neither option changes the phone’s volume. Android may override routing.
+
+With the operator connected and the phone unlocked, ask Live to open Spotify, then ask to show alarms or set an alarm for noon. Clock owns the alarm and may require confirmation. Requests that need Pico’s own UI can be reviewed through the Live notification for 45 seconds. A new accepted request can replace a waiting one.
+
+In online chat, try “Open Chrome and search for latest watches” or “Draft hello to Alex on WhatsApp”. Check the contact, phone number and message before sending. **Settings → Gmail & shared text** offers an important unread mail search and offline review of a selected passage. Use the Android share or text selection menu to pass plain text to Pico, or paste it manually. The excerpt stays out of chat history, tool requests and speech. Pico cannot list or read your inbox.
+
+A rejected image or PDF request with HTTP 503 can retry once after a short delay. A long provider retry delay prevents automatic retry. If the request fails, the open conversation keeps the attachment and question as a draft. Review the starting page again for PDFs.
 
 ## Live actions and web checks
 
@@ -62,7 +72,7 @@ The app requests network access. With online mode disabled, inference stays loca
 
 Online requests include up to 16,000 characters of typed input, up to 20 previous online exchanges bounded by 80,000 characters, and tool schemas on eligible text turns. Approved image pixels are sent once. Follow-ups use the previous question and answer, which may contain information from the image. Reattach to inspect the original pixels again. The provider receives any sensitive details you include in your words. Check provider policies and pricing before enabling this. NVIDIA's free endpoint asks users to exclude personal and confidential information. The ordinary text chat excludes raw audio, image files, document bodies after the current turn, local memory and offline chat. Online tools can return device observations, which the visible answer may include. Google Live transmits audio and explicitly shared frames separately. **Clear activity** resets both chat contexts. The key is encrypted with Android Keystore AES-GCM and bound to the exact HTTPS base. Changing providers requires entering a new key. Redirects are disabled. The build never reads a developer key.
 
-Connected chat goes straight to the configured model. It can propose 52 tools including the original 42, document drafting, device readings, maps and email drafts. The client checks schemas, bounds, the existing negation veto, repeated changes and a six-call budget. In-app actions can return actual results for dependent steps. Actions requiring another interface end in a handoff. The offline two-call budget remains independent. See [the action policy](../docs/pico-010.md).
+Connected chat goes straight to the configured model. It can propose 54 tools including the original 42, document drafting, device readings, maps and email drafts. The client checks schemas, bounds, the existing negation veto, repeated changes and a six-call budget. In-app actions can return actual results for dependent steps. Actions requiring another interface end in a handoff. The offline two-call budget remains independent. See [the action policy](../docs/pico-010.md).
 
 ### Development checks
 
@@ -106,7 +116,7 @@ flowchart TD
     V -->|No| L[Local LFM 1024 tokens]
     X[Recent turns, related memory and active timer] --> L
     L -->|CHAT| R[Generate answer]
-    L -->|ASK or invalid| C[Request clarification]
+    L -->|ASK or invalid| C[Text response without device execution]
     L -->|WORK| W[Rewrite once]
     W --> T[Fresh Needle 3 with same rule check]
     T -->|Same checks pass| K[Review batches and optionally single retries]
@@ -124,7 +134,7 @@ flowchart TD
 - Two separately linked copies of the Cactus Needle runtime keep the two schema prefixes resident after first use. The APK has one Needle weight asset. The second runtime loads lazily. Cold initialization and switching from a focused schema can still be slow.
 - **Demo tools** add selected-photo moves and Trash via Android review (Android 11+), Pictures folders, filename search in a chosen folder, screenshots of Pico's window, HTTP(S) browser handoff, music search and controls, app brightness and accent, relative adjustments, settings panels and speech. For a photo filter, you pick the matching photos. Restricted settings require a manual change. The OS or receiving app may decline a handoff or need connectivity. Message sending opens a draft for review. SOS offers an empty dialer only. Pico cannot summon emergency services.
 - [42-tool tests](tests/results/multi-summary.md) measure Needle on its own. The old 27-tool benchmark and schema experiments are historical.
-- On fallback the LFM decoder chooses among three trained labels using distinct first tokens with equal vocabulary bias. Only WORK can lead to another Needle prediction. LFM text never directly executes. ASK, unavailable models and failed retries use a generic clarification UI. Android dispatches the accepted function and handles app name resolution, duration checks on cancellation, permissions and confirmation dialogs.
+- On fallback the LFM decoder chooses among three trained labels using distinct first tokens with equal vocabulary bias. Only WORK can lead to another Needle prediction. LFM text never directly executes. ASK and rejected rewrites can generate a contextual text reply without running a tool. Inference failures are reported separately. Android dispatches the accepted function and handles app name resolution, duration checks on cancellation, permissions and confirmation dialogs.
 - [Phone comparisons](tests/results/schema-comparison.md) separate raw calls from validated proposals. The original benchmark has 37 requests and 22 controls. [Additional tests](tests/results/camera.md) include camera commands. No benchmark performs real device actions.
 - **Phone** supports media volume, torch, battery and selected settings screens. **Communication** asks for contact access on demand. Choose or verify a phone number before handing off a draft, chat or dial request. Sending or calling requires your action in the receiving app.
 - **Notes and memory** use private framework SQLite with literal case-normalized substring search. Use “Remember my bike is blue”, “Recall bike” and “Forget bike”. Deletion needs confirmation. Clearing activity leaves saved data intact. Up to two related saved facts can enter LFM context automatically through local word matching. Avoid storing secrets.
@@ -160,7 +170,7 @@ The first setup needs Git and internet access. It downloads missing native input
 
 ## Pico English test build
 
-The separate `0.22-english-chat` build uses the merged Pico English LoRA in the existing Cactus v1.14 runtime. It keeps the same app ID and uses version code 23. In-place updates require the same signing key as the installed app. The default build continues to use the stock INT4 weights. Each build has one LFM bundle. The signed bundle digest selects the metadata cache so that changing models never reuses a different tokenizer.
+The separate `0.23-english-chat` build uses the merged Pico English LoRA in the existing Cactus v1.14 runtime. It keeps the same app ID and uses version code 24. In-place updates require the same signing key as the installed app. The default build continues to use the stock INT4 weights. Each build has one LFM bundle. The signed bundle digest selects the metadata cache so that changing models never reuses a different tokenizer.
 
 Use [the Colab export notebook](../training/final/Pico-English-Export.ipynb) to inspect or reproduce the merge from the verified adapter. It checks a next-token prediction against the unmerged adapter, then converts in a fresh directory. The distributed ZIP is pinned by both its archive checksum and its model content. A newly generated ZIP may differ because of timestamps. Review and verify a new export separately before replacing pins.
 

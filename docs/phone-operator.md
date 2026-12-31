@@ -1,8 +1,14 @@
-# Phone operator · Pico 0.22
+# Phone operator · Pico 0.23
 
 Chat and Gemini Live can launch installed apps by name. With Android Accessibility connected, they can go Home, go Back, show recent apps and scroll a supported foreground view. These actions do not send screen labels to a provider. A launch check compares the foreground package with the requested app. Arbitrary taps across the phone are unavailable. WhatsApp positions and online access to a selected app have separate switches.
 
 Ordinary app launches, playback, media transport and navigation skip extra Pico prompts. **Review every online chat step** and **Review Gemini Live actions** still take priority in their respective modes. Ambiguous app names may bring up a chooser. Android permissions and final send or dial controls still apply.
+
+## Live after switching apps
+
+The ongoing Live session can request Clock alarms, Settings screens, map searches, directions, browser searches, the Gmail important unread filter and Instagram Reels through Android when the operator is connected. A successful handoff only means Android accepted the request. Clock can require its own confirmation. Actions that need Pico’s permissions or pickers can wait for review through the notification for up to 45 seconds. A new accepted action replaces the waiting one. Locking, ending the session or muting cancels it.
+
+Live uses Android media output. To request the built-in speaker, tap **Use phone speaker** or ask Live. The preference ends with the session. The button remains available with model tools disabled.
 
 ## Playback on the phone
 
@@ -36,6 +42,10 @@ The model chooses between existing Android actions and the operator functions. O
 
 | Function | Behavior |
 | --- | --- |
+| `set_live_output` | Requests speaker or automatic media output for this Live session only. |
+| `search_browser` | Opens an encoded Google query in Chrome or the default browser. The search provider receives the requested terms. |
+| `review_gmail` | Opens the important unread filter in Gmail’s web interface. Message contents stay in Gmail. |
+| `open_whatsapp_chat` | Looks up a contact locally. Optional message text is passed as a reviewed draft. The user sends it. |
 | `navigate_phone` | Requests Home, Back, Recents or a vertical scroll. The result reports whether Android accepted the action. |
 | `inspect_app` | Opens the selected app on the first call. Returns short visible labels and temporary IDs. Later calls refresh the list. |
 | `tap_control` | Reacquires a visible clickable node, compares its identity, label and bounds, and requests the Android click action. |

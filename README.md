@@ -1,12 +1,14 @@
 # Pico
 
-Pico is an offline-first Android assistant. The **0.22 Android build** runs English chat, photo analysis and 42 phone tools locally. It adds an opt-in [phone operator](docs/phone-operator.md) for selected apps. With your own chat API key, you can enable multilingual chat, 52 standard online functions, four browsing controls, scoped WhatsApp navigation, a direct Instagram Reels link and automatic web checks through Exa. [Current capabilities and proposed next steps](#where-pico-stands) · [Evidence and limits](android/tests/results/README.md) · [Android guide](android/README.md)
+Pico is an offline-first Android assistant. The **0.23 Android build** runs English chat, photo analysis and 42 phone tools locally. It adds an opt-in [phone operator](docs/phone-operator.md) for selected apps. With your own chat API key, you can enable multilingual chat, 54 standard online functions, four browsing controls, scoped WhatsApp navigation, a direct Instagram Reels link and automatic web checks through Exa. [Current capabilities and proposed next steps](#where-pico-stands) · [Evidence and limits](android/tests/results/README.md) · [Android guide](android/README.md)
 
-**[Download Pico 0.22 for Android · 301.2 MB](https://github.com/lukan-lawslaf/PiCo/releases/download/v0.22/Pico-English.apk)** · [Release notes and SHA-256](https://github.com/lukan-lawslaf/PiCo/releases/tag/v0.22) · [Architecture](#how-pico-routes-a-request) · [42 tools](#what-you-can-ask) · [Windows prototype](#windows-prototype)
+**[Download Pico 0.23 for Android · 301.2 MB](https://github.com/lukan-lawslaf/PiCo/releases/download/v0.23/Pico-English.apk)** · [Release notes and SHA-256](https://github.com/lukan-lawslaf/PiCo/releases/tag/v0.23) · [Architecture](#how-pico-routes-a-request) · [42 tools](#what-you-can-ask) · [Windows prototype](#windows-prototype)
 
 ## Where Pico stands
 
-**New in 0.22** · Ordinary launches and playback run without Pico’s extra review prompt. Chat and Live can go Home, go Back, show recent apps and scroll. Enable **Tools → Phone operator → Find the track and play** to let Pico check visible results, select one matching track and press Play on the phone. [Supported players and limits](docs/phone-operator.md)
+**New in 0.23** · Live can request alarms and Settings while another app is in front with the phone operator connected. Use the phone speaker button in Live or ask to switch audio output. Online Chat can request a Chrome search or a WhatsApp draft. Use **Settings → Gmail & shared text** to review an excerpt locally. [Changes and limits](docs/release-0.23.md)
+
+**In 0.22** · Ordinary launches and playback run without Pico’s extra review prompt. Chat and Live can go Home, go Back, show recent apps and scroll. Enable **Tools → Phone operator → Find the track and play** to let Pico check visible results, select one matching track and press Play on the phone. [Supported players and limits](docs/phone-operator.md)
 
 **In 0.21** · Online chat keeps failed requests with their outcomes for follow-up questions. Chat and Gemini Live can request music from a named player and then open a different app. [Phone actions and verification](docs/phone-operator.md)
 
@@ -22,7 +24,7 @@ The development-signed APK includes the local models, searchable chats and proje
 
 **Live actions and web checks.** Gemini Live runs supported actions automatically by default. Turn on **Settings → Review Gemini Live actions** to review them first. In online text chat the model can request a web check. Pico sends your current question or its public links to Exa and sends retrieved excerpts to your chat provider. Disable this in **Settings → Automatic web checks in chat**. Google Search remains available in Studio and can incur charges. [Controls and limits](android/README.md#live-actions-and-web-checks)
 
-**What has been tested?** On a CMF Phone 2 Pro, the 0.22 local player started test audio in Spotify, YouTube Music and YouTube. Android reported sustained playback in each app. These checks bypassed voice recognition and model selection. All 14 emulator runs passed. See the [versioned test record](android/tests/results/README.md) for earlier provider checks and remaining limits.
+**What has been tested?** For 0.23, synthetic CMF checks covered Gemini Live tool selection, Nemotron navigation requests and offline follow-ups. Emulator tests covered speaker preference, duplicate actions, Clock intents and attachment recovery. On a CMF Phone 2 Pro, the 0.22 local player started test audio in Spotify, YouTube Music and YouTube. Android reported sustained playback in each app. These checks bypassed voice recognition and model selection. All 14 emulator runs passed. See the [versioned test record](android/tests/results/README.md) for earlier provider checks and remaining limits.
 
 ### Proposed next steps
 
@@ -77,7 +79,7 @@ The orbiting globe moves down as a reply grows. A soft shade follows the text so
 
 ### Try it on Android
 
-1. Install the development-signed [0.22 APK](https://github.com/lukan-lawslaf/PiCo/releases/download/v0.22/Pico-English.apk) on a compatible ARM64 phone running Android 8 or later, or [build it from source](android/README.md#build-from-source). Local chat requires ARM64 FP16 and dot product instructions.
+1. Install the development-signed [0.23 APK](https://github.com/lukan-lawslaf/PiCo/releases/download/v0.23/Pico-English.apk) on a compatible ARM64 phone running Android 8 or later, or [build it from source](android/README.md#build-from-source). Local chat requires ARM64 FP16 and dot product instructions.
 2. In airplane mode, tap the keyboard and type or dictate **Set a timer for 10 seconds**. Review the text, tap Send and confirm if prompted.
 3. Ask **How much time is left?** or tap **Tools** for editable examples. Enable notifications for background alerts.
 
@@ -127,7 +129,7 @@ flowchart TD
     G -->|Otherwise| L["Pico English LFM · 1024 tokens"]
     D["Related facts, recent turns, active timer"] --> L
     L -->|CHAT| O["Display reply and optionally speak"]
-    L -->|ASK| Q["Ask for clarification"]
+    L -->|ASK| Q["Respond without running a tool"]
     L -->|WORK| R["Rewrite once and repeat rule check with fresh Needle"]
     R -->|Verified single without review| V
     R -->|Batch or review enabled| C{"Confirm proposed action?"}
@@ -152,7 +154,7 @@ The [router](android/app/src/main/java/dev/pico/assistant/Router.java) uses the 
 
 ## What you can ask
 
-The app's Tools panel shows selected tested examples. The table describes the 42 offline functions. The [online catalog](android/app/src/main/java/dev/pico/assistant/CloudTools.java) includes those 42 plus ten more for device readings, maps, email drafts and documents. A registered function can still be missed or misidentified. See the [registry comparison](android/tests/results/registry-check.md) and [previous Needle-only results](android/tests/results/multi-summary.md).
+The app's Tools panel shows selected tested examples. The table describes the 42 offline functions. The [online catalog](android/app/src/main/java/dev/pico/assistant/CloudTools.java) includes those 42 plus twelve more for device readings, browser searches, Gmail review, maps, email drafts and documents. A registered function can still be missed or misidentified. See the [registry comparison](android/tests/results/registry-check.md) and [previous Needle-only results](android/tests/results/multi-summary.md).
 
 | Area | Tools | Example |
 | --- | --- | --- |

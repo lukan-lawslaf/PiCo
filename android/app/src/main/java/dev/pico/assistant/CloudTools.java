@@ -33,7 +33,12 @@ final class CloudTools {
             f.remove("family"); f.remove("triggers");
             String name=f.getString("name");
             if(name.equals("open_app"))f.put("description","Launch an app only. For a task inside an app use the relevant dedicated tool instead.");
-            if(name.equals("open_whatsapp_chat"))f.put("description","Open a named WhatsApp contact. Requires a contact name, never a row position.");
+            if(name.equals("open_whatsapp_chat")){
+                f.put("description","Open a named WhatsApp contact. Include text for a message draft. User reviews and sends.");
+                f.getJSONObject("parameters").getJSONObject("properties").put("text",new JSONObject().put("type","string"));
+            }
+            if(name.equals("open_settings"))f.put("description","Open Android settings. Use section alarms to view alarms in Clock.");
+            if(name.equals("set_alarm"))f.put("description","Request an alarm in Clock. Use one unambiguous local time. Ask if AM or PM is unclear.");
             if(name.equals("play_music")) {
                 f.put("description","Request a song, artist or genre in a music app. Include app when named. This opens the app itself. Do not also launch the player separately. For a request to then open a DIFFERENT app, submit both calls together in order."+
                         (player.isEmpty()?"":" Default player: "+player+(localPlayback?". Checks stay on the phone.":". Pico can return visible playback or search controls.")));
@@ -48,6 +53,10 @@ final class CloudTools {
             add(f);
         }
         extra("create_pdf","Draft a PDF document for the user to review and save. Include full body as plain text.","title","text");
+        extra("review_gmail","Open Gmail's important unread search for the user to review. No access to message contents or account data.");
+        extra("search_browser","Show Google results in Chrome or the default browser. For explicit searches in a browser only. Do not launch the browser separately.","query","browser");
+        schemas.get("search_browser").getJSONObject("properties").getJSONObject("browser")
+                .put("enum",new JSONArray(new String[]{"Chrome","default"}));
         extra("get_storage","Read free and total device storage. No file names.");
         extra("get_volume","Read current media volume as a percentage.");
         extra("get_network","Read connectivity type and whether internet is available. No network identifiers.");
@@ -84,7 +93,7 @@ final class CloudTools {
                     .put("required",new JSONArray().put("position")));
     }
     static String launchInstructions(){
-        return "You have Android tools. For an explicit request to launch an app, call open_app. For an explicit song request call play_music with query and the requested app. For pause, resume, next or previous on the active player, use control_music. Use full official app names. Keep YouTube distinct from YouTube Music. Keep the track title and artist in query, with no extra instructions. Never substitute manual instructions or a claim that you lack access for a supported tool call. "+
+        return "You have Android tools. For an explicit request to launch an app, call open_app. For an explicit request to check important emails use review_gmail alone. It only opens Gmail results for the user. Do not claim to have read messages. For an explicit search in Chrome or the browser, call search_browser alone with only the requested search terms and browser Chrome or default. For a named WhatsApp message, call open_whatsapp_chat alone with contact and exact text. Never substitute an app launch for a search or draft. For an explicit song request call play_music with query and the requested app. For pause, resume, next or previous on the active player, use control_music. Use full official app names. Keep YouTube distinct from YouTube Music. Keep the track title and artist in query, with no extra instructions. Never substitute manual instructions or a claim that you lack access for a supported tool call. "+
             "When asked to play music in a named player and then open a different app, return BOTH calls together in one response, play_music first and open_app second. Wait for the result before claiming playback. Never add an unrequested launch. ";
     }
     static String rowInstructions(){
@@ -138,6 +147,15 @@ final class CloudTools {
                 f.put("parameters",new JSONObject(schema.toString()));
             out.put(f);
         }
+        out.put(new JSONObject().put("name","set_live_output")
+            .put("description","Route Pico's own Live voice to the built-in speaker or restore Android automatic media routing. Does not change system volume.")
+            .put("parameters",outputSchema()));
         return out;
+    }
+
+    static JSONObject outputSchema() throws JSONException {
+        return new JSONObject().put("type","object").put("required",new JSONArray().put("output"))
+            .put("properties",new JSONObject().put("output",new JSONObject().put("type","string")
+                .put("enum",new JSONArray(new String[]{"speaker","auto"}))));
     }
 }

@@ -140,7 +140,7 @@ final class ExtraControls {
                 : DeviceStep.Outcome.fail("Couldn’t start a music search in "+target+".");
     }
 
-    static DeviceStep.Outcome reels(MainActivity activity){
+    static DeviceStep.Outcome reels(android.content.Context activity){
         Intent open=new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.instagram.com/reels/"))
                 .setPackage("com.instagram.android").addCategory(Intent.CATEGORY_BROWSABLE);
         return launch(activity,open)?DeviceStep.Outcome.done("Requested Instagram Reels. Playback unverified."):

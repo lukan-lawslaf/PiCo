@@ -1,5 +1,25 @@
 # Pico English 1K verification
 
+## Live across apps and offline recovery · 0.23
+
+The development-signed `0.23-english-chat` APK (code 24) is 301,184,140 bytes. SHA-256 `bbb54b9ec233bf72d511a913dc3cd56072e818b1e293df51600ff3a7937bb4e2`.
+
+### CMF Phone 2 Pro
+
+- The installed APK matched the release hash. The test helper was removed and the main Activity launched successfully.
+- In a single text-only Gemini Live session, the model returned `set_live_output {"output":"speaker"}`, `open_app {"app":"Spotify"}`, `open_settings {"section":"alarms"}` and `set_alarm {"time":"12:00 PM"}` in order. The test supplied simulated tool results. It did not use the microphone or screen, play audio, or set an alarm.
+- Nemotron returned valid `search_browser` and `open_whatsapp_chat` calls for two synthetic requests. No browser or messaging action ran. The provider checks preceded the final change to local offline prompting.
+- Offline routing used only synthetic conversation in memory. No tool executor was attached. All four AI explanation turns returned text with no proposed steps. The third and fourth turns recovered after rejected rewrites and gave chatbot examples. The first turn took 18.7 seconds and the following turns took 3.8 to 10.4 seconds. These timings are from one run. Short answers can still oversimplify the subject.
+- A separate time request produced `get_time {}` in both Needle passes (0.7715 normal, 0.9139 reversed). Validation accepted the proposal without a rewrite. No call ran. Android resolved both alarm intents to Clock on the CMF.
+
+### Android emulator
+
+- The Lite build passed `recovery23`, `pico10`, `copilot`, `conversation` and `web_panels`. A silent AudioTrack accepted the built-in speaker preference and reset to automatic. A simulated busy attachment endpoint recovered after one retry, stopped after persistent HTTP 503 and respected cancellation.
+- Repeated launch, pause and equivalent noon requests were blocked across model response segments and accepted after new input. A test context captured both Clock intents without an Activity. The test verified the new-task flag and left Clock's own UI enabled.
+- Android opened the Review text screen with a synthetic shared passage and the Summarize offline button. Checks also covered link taps, progress, draft encoding and restored conversations.
+
+Speaker loudness, spoken commands over another app and a saved alarm were not verified end to end. The WhatsApp action prepares a draft only. Gmail access is limited to a search handoff and text the user shares.
+
 ## Local playback and navigation · 0.22
 
 The signed `0.22-english-chat` APK (code 23) is 301,191,900 bytes. SHA-256 `3827fb0e9ea1ca69530d4db5cfc8b49ccd83d5d9535b1e8b1f9be95345127abf`. The installed CMF package matched that hash. The phone operator was bound and the test package was absent.

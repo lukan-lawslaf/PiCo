@@ -120,7 +120,7 @@ def build(lite, english=False):
             raise SystemExit("Run setup_lfm.py first or use --lite for parser-only tests.")
         run(tools / "aapt2", "compile", "--dir", src / "res", "-o", stage / "res.zip")
         run(tools / "aapt2", "link", "-o", base, "--manifest", src / "AndroidManifest.xml",
-            *(["--replace-version", "--version-name", "0.22-english-chat"] if english else []),
+            *(["--replace-version", "--version-name", "0.23-english-chat"] if english else []),
             "-I", framework, "--java", stage, stage / "res.zip")
         deps = list(live_dependencies()) if src == root / "app/src/main" else []
         run("javac", "-encoding", "UTF-8", "--release", "8", "-classpath", os.pathsep.join(map(str, [framework, *deps])),

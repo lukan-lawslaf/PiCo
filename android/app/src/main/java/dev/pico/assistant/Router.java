@@ -47,9 +47,9 @@ final class Router {
                 (p.confidence<0?"":String.format(Locale.US," %.4f",p.confidence));
     }
 
-    private static Result ask(String path) {
-        return new Result(null,"Could you clarify what you want me to do and include the details?",
-                path+" → clarify",false,false);
+    private Result clarify(String raw,Lfm.ContextData context,String path) throws Exception {
+        String reply=brain.respond(raw,context,true);
+        return new Result(null,reply,path+" → LFM text only · no action",false,true);
     }
 
     private static Result limit(String path) {
@@ -113,21 +113,22 @@ final class Router {
                 case "CHAT":
                     return new Result(null,brain.reply(raw,context),path,false,true);
                 case "WORK":
-                    if (veto) return ask(path+" → veto");
+                    if (veto) return clarify(raw,context,path+" → veto");
                     String rewrite=brain.command(raw,context);
                     if (rewrite.isEmpty() || rewrite.contains("\n") || rewrite.length()>360)
-                        return ask(path+" → invalid rewrite");
+                        return clarify(raw,context,path+" → invalid rewrite");
                     Needle.PredictionPair retried=needle.predictForRouting(rewrite);
                     Needle.Prediction second=retried.normal;
                     trace=new StringBuilder(path).append(" → ").append(rewrite).append(" → ");
                     Result retry=verify(second,retried.reversed,rewrite,raw,first.trigger,trace,true,batch?first.calls.length():0);
-                    return retry==null?ask(trace+" → rejected"):retry;
+                    return retry==null?clarify(raw,context,trace+" → rejected"):retry;
                 case "ASK":
                 default:
-                    return ask(path);
+                    return clarify(raw,context,path);
             }
         } catch (Exception | LinkageError unavailable) {
-            return ask(path+" → LFM unavailable");
+            return new Result(null,"Local inference failed. No phone action ran.",
+                    path+" → LFM unavailable · "+unavailable.getClass().getSimpleName(),false,false);
         }
     }
 }

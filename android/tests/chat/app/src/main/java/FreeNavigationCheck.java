@@ -119,6 +119,8 @@ final class FreeNavigationCheck {
         if("ordered".equals(name)){report.putString(name,"single "+actual);return false;}
         boolean valid=actual.equals(expected);
         if("spotify".equals(name))valid&=args.optString("app").equalsIgnoreCase("Spotify") && args.optString("query").equalsIgnoreCase("Copper Night");
+        if("browser".equals(name))valid&="Chrome".equals(args.optString("browser")) && "latest watches".equalsIgnoreCase(args.optString("query"));
+        if("draft".equals(name))valid&="Alex".equalsIgnoreCase(args.optString("contact")) && "hello".equalsIgnoreCase(args.optString("text"));
         if("row".equals(name))valid&=args.optInt("position")==1;
         if("music".equals(name))valid&=args.optString("query").equalsIgnoreCase("Copper Night");
         report.putString(name,actual+(valid?" · validated":" · mismatch"));
@@ -139,12 +141,15 @@ final class FreeNavigationCheck {
                 {"row","Could you like tap on the first number?","open_whatsapp_row"}
         };
         if("recall".equals(mode))checks=new String[][]{{"recall","What issue came?",null}};
+        if("operator23".equals(mode))checks=new String[][]{
+                {"browser","Open Chrome and search for latest watches","search_browser"},
+                {"draft","Open WhatsApp and send hello to Alex","open_whatsapp_chat"}};
         if("sequence".equals(mode))checks=new String[][]{
                 {"ordered","Play Copper Night in yt music and then open whatsapp app for me","play_music"},
                 {"context","What issue came?",null},
                 {"spotify","Play Copper Night on Spotify","play_music"}};
         for(String[] item:checks){
-            if(!"all".equals(mode) && !"sequence".equals(mode) && !item[0].equals(mode))continue;
+            if(!"all".equals(mode) && !"operator23".equals(mode) && !"sequence".equals(mode) && !item[0].equals(mode))continue;
             n++;
             if(ask("recall".equals(mode)?"context":item[0],item[1],item[2]))passed++;
         }

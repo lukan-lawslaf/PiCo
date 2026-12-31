@@ -6,6 +6,8 @@ import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.AudioTrack;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.media.MediaRecorder;
 import android.media.audiofx.AcousticEchoCanceler;
 import android.os.Process;
@@ -106,7 +108,7 @@ final class LiveMedia implements AutoCloseable {
         synchronized (outputLock) {
             player = new AudioTrack.Builder()
                     .setAudioAttributes(new AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
                             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                     .setAudioFormat(new AudioFormat.Builder().setSampleRate(OUTPUT_RATE)
                             .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
@@ -116,6 +118,31 @@ final class LiveMedia implements AutoCloseable {
             if (player.getState() != AudioTrack.STATE_INITIALIZED)
                 throw new IllegalStateException("Voice playback is unavailable.");
             player.play();
+        }
+    }
+
+    // Use Android media routing by default, including wired or Bluetooth headphones.
+    // Explicit speaker selection belongs only to this track and dies with it.
+    boolean speakerRequested(){
+        synchronized(outputLock){return player!=null && player.getPreferredDevice()!=null;}
+    }
+
+    DeviceStep.Outcome route(boolean speaker){
+        synchronized(outputLock){
+            if(closed.get() || player==null)return DeviceStep.Outcome.fail("Live voice is not ready.");
+            try{
+                AudioDeviceInfo selected=null;
+                if(speaker){
+                    for(AudioDeviceInfo device:context.getSystemService(AudioManager.class)
+                            .getDevices(AudioManager.GET_DEVICES_OUTPUTS)){
+                        if(device.getType()==AudioDeviceInfo.TYPE_BUILTIN_SPEAKER){selected=device;break;}
+                    }
+                    if(selected==null)return DeviceStep.Outcome.fail("No built-in speaker is available.");
+                }
+                if(player.setPreferredDevice(selected))return DeviceStep.Outcome.done(speaker?
+                        "Requested the phone speaker for Pico Live.":"Restored automatic media output for Pico Live.");
+            }catch(RuntimeException unavailable){ /* Android can reject a preferred device. */ }
+            return DeviceStep.Outcome.fail("Android declined the Live output change.");
         }
     }
 
